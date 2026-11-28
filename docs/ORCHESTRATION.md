@@ -16,4 +16,6 @@ Orca is the source of truth for live Runs, tasks, dependencies, workers and mess
 
 Lifecycle: `planned → ready → dispatched → implemented → verifying → verified → integrated`, plus `blocked`,
 `changes_requested`, `cancelled` and `failed`. These are studio states, not Orca task statuses.
+Red-team campaigns (`.migration/workflows/red-team.md`) run as `redteam` contracts scoped to test paths; findings
+come back to the director, who issues fix contracts to the owning role.
 See `.migration/integrations/orca/README.md` for the exact commands used.

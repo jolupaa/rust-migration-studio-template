@@ -124,11 +124,12 @@ SCOPES = {
     "web-csr": {"cargo","wasm32-unknown-unknown","trunk"},
     "web-ssr": {"cargo","wasm32-unknown-unknown","cargo-leptos"},
     "browser-e2e": {"playwright"},
+    "security": {"cargo","cargo-audit","cargo-deny"},
     "ios": {"xcodebuild","xcrun","cargo","uniffi-bindgen","aarch64-apple-ios"},
     "android": {"adb","Android SDK","Android NDK","cargo-ndk","cargo","uniffi-bindgen","aarch64-linux-android"},
 }
 OPTIONAL = {"codex","claude","npm","pnpm","yarn","bun","rustup","rustfmt","cargo-clippy",
-            "rust-analyzer","cargo-nextest","cargo-audit","cargo-deny","maestro","gradle","k6",
+            "rust-analyzer","cargo-nextest","cargo-audit","cargo-deny","cargo-fuzz","semgrep","zap.sh","maestro","gradle","k6",
             "wasm-bindgen","pod","podman","psql","caddy","xctrace"}
 VERSION = {"git","orca","codex","claude","cargo","rustc","node","npm","docker"}
 

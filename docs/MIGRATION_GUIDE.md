@@ -12,6 +12,7 @@ The director follows the workflows in `.migration/workflows/`, each ending at a 
 | `migrate-web` | F: browser builds, UI flows and parity tests pass; no client-side secret exposure |
 | `migrate-mobile` | G: real native build and test evidence; missing simulators/devices stay unverified |
 | `review`, `integrate` | H: independent review; integrated commit revalidated; parity matrix updated |
+| `red-team` | R: integrated commit attacked; every exploit test fails to break it; no open critical/high finding |
 | `release` | I: staged rollout and rehearsed rollback; deployment needs separate owner approval |
 
 Start with one thin vertical slice (for example, login plus one protected screen) across every required platform

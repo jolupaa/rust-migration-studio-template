@@ -2,7 +2,7 @@
 
 ## Models and providers
 
-`.migration/team.yaml` sets `provider` (`codex` or `claude`), `model` and `effort` for each of the six roles.
+`.migration/team.yaml` sets `provider` (`codex` or `claude`), `model` and `effort` for each of the seven roles.
 `model: null` uses the client's default. Never hard-code a model ID from documentation: `validate --online` checks every
 role against the catalog the installed client reports, and fails instead of silently switching.
 

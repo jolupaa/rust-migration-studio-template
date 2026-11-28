@@ -44,5 +44,10 @@
   "release": [
     "database-compatibility",
     "staged-cutover-and-rollback"
+  ],
+  "redteam": [
+    "adversarial-security-testing",
+    "exploit-regression-tests",
+    "security-regression-audit"
   ]
 }

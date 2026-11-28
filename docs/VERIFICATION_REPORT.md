@@ -8,7 +8,7 @@ commit that adds this file.
 
 | Check | Command | Result |
 | --- | --- | --- |
-| Studio test suite (installer, catalog, records, runtime adapter, evaluator, templates, end-to-end CLI) | `python3 .migration/scripts/migration.py test` | 54/54 pass on Python 3.14 and 3.10 |
+| Studio test suite (installer, catalog, records, runtime adapter, evaluator, templates, end-to-end CLI) | `python3 .migration/scripts/migration.py test` | 56/56 pass on Python 3.14 and 3.10 |
 | Clean-checkout install, host setup/status/test, refused re-install, update | `test_cli.CliTest` (part of the suite) | pass |
 | Configuration, skills, records | `migration.py validate` | pass |
 | Live model catalog validation | `migration.py validate --online` | pass; six Codex roles resolved via `codex app-server model/list` |

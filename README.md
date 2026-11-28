@@ -1,7 +1,8 @@
 # Rust Migration Studio for Orca
 
 A reusable multi-agent studio that migrates an existing application to a Rust-first stack. You open your repository in
-Orca, describe the migration to one **Migration Director**, and the director coordinates specialist workers through
+Orca, describe the migration to one **Migration Director**, and the director coordinates specialist workers — including
+a red team whose only job is to break the replacement — through
 Orca's native Runs, tasks and worktrees, with evidence-backed parity tracking and independent review.
 
 It is a migration framework, not a starter app and not a one-off port. The first supported source profile is React
@@ -42,6 +43,7 @@ Then describe the migration to the director in Orca. Every command prints JSON a
 | `dispatch <task>` / `accept <task> <report>` | Start one scoped worker; record an independent acceptance. |
 | `evidence …`, `release-gate` | Capture a sanitized check receipt; check integrated parity and readiness. |
 | `pack <id> [--apply]` | Preview or install a pinned optional external skill pack. |
+| `doctor --scope security` | Check red-team tooling (cargo-audit, cargo-deny; optional cargo-fuzz, semgrep, ZAP). |
 | `test`, `eval --offline` | Run the studio's own tests and the offline evaluation suite. |
 
 ## Layout

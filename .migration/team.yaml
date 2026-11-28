@@ -28,5 +28,10 @@
     "provider": "codex",
     "model": null,
     "effort": "medium"
+  },
+  "redteam": {
+    "provider": "codex",
+    "model": null,
+    "effort": "high"
   }
 }

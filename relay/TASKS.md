@@ -60,27 +60,29 @@ codes, test counts, evidence paths, limitations, follow-ups). Protocols (~80–1
 protocol covers its spec section; the suite passes.
 
 ### R-14 · Red-team role: an agent whose only job is to break the application
-**Status:** Ready — **owner request O-6, highest priority among open tasks**
+**Status:** Done (see `git log --grep R-14`) — redteam role, 2 skills, workflow (Gate R), protocol, release-gate check, schema/team/role-skills, doctor `security` scope, docs; 56 tests pass; `validate --online` resolves the role
 **What the owner asked:** "an agent whose only purpose is to break your applications, find vulnerabilities and try
-to hack the application. If it finds a way, it should tell the director and fix it."
+to hack the application. If it finds a way, it should tell the director to fix it." (clarified: the red team
+reports; it does not fix the code itself)
 **Design (decision A-14 in relay/DECISIONS.md):**
 - New permanent role `redteam` (seventh role; the spec's six-role catalog is extended by owner decision O-6).
   Mission: attack, never build features. Targets, in order: (1) the **replacement** application being migrated
   (Axum backend, Leptos web/admin, native apps, UniFFI boundary, WASM bundles); (2) the **legacy** application, to
   tell pre-existing vulnerabilities from migration regressions; (3) the **studio itself** (installer, records,
   Orca adapter, evidence pipeline) when the owner points it at the template.
-- Flow when it breaks something: **find → prove → report → authorized fix → independent review → re-attack.**
+- Flow when it breaks something: **find → prove → tell the director → director has it fixed → independent review →
+  re-attack.** The red team never fixes the code itself (owner clarification, O-6).
   1. Prove it: a minimal, deterministic exploit reproduction committed as a failing regression test in the red
      team's authorized test path (for example `tests/security/<FINDING-ID>/`) against an isolated instance.
-  2. Report it to the director immediately through Orca (`orca orchestration ask` from the worker, or its
-     `worker_done` report): finding ID, severity (critical/high/medium/low), affected feature/platform, attack
-     path, reproduction command, impact, suggested fix. Critical and high findings block the feature's parity
-     status and the release gate until closed.
-  3. Fix it: the director issues a fix contract scoped to the vulnerable paths. By default it is assigned to the
-     red team itself (the owner wants the finder to fix), as a separate Dispatch with its own authorized paths.
-  4. The fix is reviewed by a session other than the one that wrote it (QA security reviewer), as the spec requires
-     for any change, and the red team re-runs every exploit test at the new SHA. A finding closes only when its
-     exploit test passes (attack fails) at the integrated commit.
+  2. Tell the director immediately through Orca (`orca orchestration ask` from the worker, or its `worker_done`
+     report): finding ID, severity (critical/high/medium/low), affected feature/platform, attack path, reproduction
+     command, impact, suggested fix. Critical and high findings block the feature's parity status and the release
+     gate until closed.
+  3. The director issues a fix contract to the role that owns the vulnerable code (`rust`, `client` or `release`),
+     scoped to those paths, with the exploit test as an acceptance criterion.
+  4. A session other than the fixer reviews the fix (QA security reviewer), and the red team re-attacks: it reruns
+     every exploit test at the new SHA and tries variants. A finding closes only when its exploit test fails to break
+     the integrated commit; the release gate checks this (`record_gate.red_team`).
 - Rules of engagement (new protocol `.migration/protocols/red-team.md`): only isolated local or staging instances
   with synthetic data; never production, third-party services, real accounts or shared infrastructure; no denial of
   service beyond the local instance; no data exfiltration outside the sandbox; findings and payloads stored
@@ -101,9 +103,11 @@ to hack the application. If it finds a way, it should tell the director and fix 
 - Role plumbing: `ROLES` in `runtime.py`, `catalog.py`, `records.py`; the `role` enum in
   `schemas/task-contract.schema.json`; `.migration/team.yaml` (`redteam`: provider and effort `high`, ideally a
   different provider/model from the implementers); `integrations/role-skills.json`; tests that assert six roles.
-- Records and gates: a findings record (`schemas/security-finding.schema.json`, stored under
-  `migration-project/security/`) and `record_gate.check_release` refusing a release with an open critical/high
-  finding or without a red-team campaign report at the integrated commit. Tests first.
+- Records and gates: `release/readiness.json` gains `red_team` (`pending` | `campaign_complete` with a
+  `reports/` campaign file and its sha256 | owner-approved `not_applicable` with a reason). The campaign report holds
+  `target_commit`, `attacker`, `scope`, `argv` and `exit_code` of the exploit suite, and `findings` (id, severity,
+  state, `exploit_test`). `record_gate.check_release` refuses without it, with an open critical/high finding, with a
+  resolved finding lacking its exploit test, or when the exploit suite still succeeds. Tests first.
 - `doctor` scope `security` (cargo-audit, cargo-deny, cargo-fuzz, optional semgrep, OWASP ZAP, mobile tooling).
 - Docs: README roles table, `docs/ORCHESTRATION.md`, `docs/SECURITY.md`, CHANGELOG.
 **Done when:** tests prove the role validates and dispatches like the others; a contract for `redteam` passes the
@@ -111,7 +115,7 @@ schema; the release gate refuses with an open critical/high finding and passes o
 the workflow, protocol, two skills and role profile pass the structure tests; docs updated.
 
 ### R-15 · Prove the red team works: planted-vulnerability evaluation
-**Status:** Blocked (after R-14)
+**Status:** Ready
 **Why:** a red-team role is only useful if it actually finds things. §12 requires evaluations, not claims.
 **Steps:** add `evals/fixtures/vulnerable-catalog/` — a copy of the catalog replacement with planted, documented
 flaws (an IDOR, a missing auth check on an admin route, a reflected XSS, a path traversal, a secret in the WASM
@@ -121,7 +125,7 @@ P-4 budget): run the red-team agent against the fixture and score recall and fal
 **Done when:** the offline case passes in `eval --offline`; the live run is recorded or left pending P-4.
 
 ### R-16 · Red-team the studio itself
-**Status:** Blocked (after R-14) — must be run by an agent that did not write the code under attack
+**Status:** Ready — must be run by an agent that did not write the code under attack (Codex for Claude's code, and the reverse)
 **Why:** the installer, records and Orca adapter handle untrusted repositories; they are an attack surface too.
 **Steps:** follow `.migration/workflows/red-team.md` against this template: path traversal and symlink tricks in the
 installer, malicious `migration-project/` records, forged evidence receipts and acceptance reports, prompt-injection
@@ -250,4 +254,5 @@ with owner approval.
 | R-01: skill structure test and 19 rewritten skills | `git log --grep R-01` | Claude |
 | R-02: workflow structure test and 11 rewritten workflows | `git log --grep R-02` | Claude |
 | R-03: roles and protocols structure test and rewrite | `git log --grep R-03` | Claude |
+| R-14: red-team role, skills, workflow, protocol and release-gate check | `git log --grep R-14` | Claude |
 | Self-running relay: `relay/turn.py`, `relay/STATE.json`, two Orca automations (O-5, A-12) | see `git log -- relay/turn.py` | Claude |

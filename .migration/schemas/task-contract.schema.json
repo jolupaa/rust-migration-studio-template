@@ -22,7 +22,8 @@
         "rust",
         "client",
         "qa",
-        "release"
+        "release",
+        "redteam"
       ]
     },
     "objective": {

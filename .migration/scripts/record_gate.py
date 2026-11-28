@@ -244,9 +244,35 @@ def check_release(root, state):
                     all(isinstance(drill.get(k), str) and drill[k].strip() for k in ("observed", "reviewer", "tool_version")),
                     f"Stale, unrelated or failed {gate} rehearsal")
             strings(drill, "argv")
+    red_team(root, ready.get("red_team"), sha)
     require(ready.get("discovery_reviewed") is True and ready.get("compatibility_reviewed") is True,
             "Release requires review of inventory unknowns and installed-client compatibility")
     return {**state, "release_ready": True, "scope": "readiness only"}
+
+
+def red_team(root, value, sha):
+    """The red team attacked the integrated commit, every exploit test now fails to break it, and no
+    critical/high finding is open. Only an owner-approved readiness review may waive it, with a reason."""
+    require(isinstance(value, dict), "Missing red-team campaign status for the integrated commit")
+    if value.get("status") == "not_applicable":
+        require(isinstance(value.get("reason"), str) and value["reason"].strip(), "Justify the red-team exclusion")
+        return
+    ref = value.get("evidence")
+    require(value.get("status") == "campaign_complete" and isinstance(ref, str) and ref.startswith("reports/") and
+            doc(root, ref).is_file() and digest(doc(root, ref)) == value.get("sha256"),
+            "Missing red-team campaign evidence for the integrated commit")
+    campaign = read(root, ref)
+    require(campaign.get("kind") == "red-team-campaign" and campaign.get("target_commit") == sha and
+            type(campaign.get("exit_code")) is int and campaign["exit_code"] == 0 and
+            all(isinstance(campaign.get(k), str) and campaign[k].strip() for k in ("attacker", "tool_version")),
+            "Stale, unrelated or failed red-team campaign (an exploit test must not succeed at the integrated commit)")
+    strings(campaign, "argv")
+    strings(campaign, "scope")
+    findings(campaign)
+    for finding in campaign["findings"]:
+        if finding["state"] == "resolved":
+            require(isinstance(finding.get("exploit_test"), str) and finding["exploit_test"].strip(),
+                    "A resolved red-team finding must keep its exploit test as a regression test")
 
 
 def readiness_digest(ready):

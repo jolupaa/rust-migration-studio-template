@@ -33,6 +33,11 @@ class TemplateTest(unittest.TestCase):
                 record_schema.check(schema, data)
             record_schema.check(schema, filled(data))
 
+    def test_every_worker_role_can_hold_a_contract(self):
+        data = filled(json.loads((TEMPLATES / "task-contract.json").read_text()))
+        for role in ("analyst", "rust", "client", "qa", "release", "redteam"):
+            record_schema.check("task-contract", dict(data, role=role))
+
     def test_parity_template_is_not_a_pass(self):
         entries = json.loads((TEMPLATES / "parity-matrix.json").read_text())["entries"]
         self.assertTrue(all(e["status"] != "verified" or e["evidence"] for e in entries))

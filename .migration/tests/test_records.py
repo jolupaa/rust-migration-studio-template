@@ -169,10 +169,41 @@ class RecordsTest(unittest.TestCase):
                             exit_code=0, argv=["restore-fixture"], tool_version="fixture-v1",
                             observed="Synthetic legacy route restored and tested", reviewer="Operations reviewer"))
         ready["rollback"].update(evidence=ref, sha256=hashlib.sha256((self.project/ref).read_bytes()).hexdigest())
-        self.save("release/readiness.json", ready)
-        self.save("decisions/release.json", dict(schema_version=1, kind="release-readiness", owner="Fixture owner",
-                  decision="approved", rationale="Synthetic rehearsal", residual_risk="OS tests outside this case",
-                  target_commit=row["target_commit"], readiness_sha256=readiness_digest(ready)))
+
+        def approve():
+            self.save("release/readiness.json", ready)
+            self.save("decisions/release.json", dict(schema_version=1, kind="release-readiness", owner="Fixture owner",
+                      decision="approved", rationale="Synthetic rehearsal", residual_risk="OS tests outside this case",
+                      target_commit=row["target_commit"], readiness_sha256=readiness_digest(ready)))
+
+        approve()
+        with self.assertRaisesRegex(ValueError, "red-team"):
+            self.cli("release-gate")  # No red-team campaign at the integrated commit.
+        campaign_ref = "reports/redteam-campaign.json"
+        campaign = dict(schema_version=1, kind="red-team-campaign", target_commit=row["target_commit"],
+                        attacker="Red team session", tool_version="fixture-v1", scope=["backend"],
+                        argv=["run-exploit-tests"], exit_code=0,
+                        findings=[{"id": "RT-1", "severity": "high", "state": "open",
+                                   "exploit_test": "tests/security/RT-1"}])
+
+        def attach(report):
+            self.save(campaign_ref, report)
+            ready["red_team"] = {"status": "campaign_complete", "evidence": campaign_ref,
+                                 "sha256": hashlib.sha256((self.project/campaign_ref).read_bytes()).hexdigest()}
+            approve()
+
+        attach(campaign)
+        with self.assertRaisesRegex(ValueError, "critical/high"):
+            self.cli("release-gate")  # The red team broke it and the hole is still open.
+        attach(dict(campaign, findings=[{"id": "RT-1", "severity": "high", "state": "resolved"}]))
+        with self.assertRaisesRegex(ValueError, "exploit test"):
+            self.cli("release-gate")  # A closed finding must keep its exploit as a regression test.
+        attach(dict(campaign, exit_code=1, findings=[{"id": "RT-1", "severity": "high", "state": "resolved",
+                                                      "exploit_test": "tests/security/RT-1"}]))
+        with self.assertRaisesRegex(ValueError, "red-team campaign"):
+            self.cli("release-gate")  # An exploit still succeeds at the integrated commit.
+        attach(dict(campaign, findings=[{"id": "RT-1", "severity": "high", "state": "resolved",
+                                         "exploit_test": "tests/security/RT-1"}]))
         self.assertTrue(self.cli("release-gate")["release_ready"])
         self.git("add", "migration-project")
         self.git("commit", "-qm", "retained reports")

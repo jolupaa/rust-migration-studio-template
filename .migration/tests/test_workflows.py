@@ -6,7 +6,7 @@ import unittest
 WORKFLOWS = Path(__file__).resolve().parents[1] / "workflows"
 GATES = {"discover": "A", "baseline": "B", "plan": "C", "foundation": "C", "migrate-backend": "D",
          "migrate-feature": "E", "migrate-web": "F", "migrate-mobile": "G", "review": "H",
-         "integrate": "H", "release": "I"}
+         "integrate": "H", "release": "I", "red-team": "R"}
 SECTIONS = ("## Roles", "## Inputs", "## Steps", "## Gate")
 
 

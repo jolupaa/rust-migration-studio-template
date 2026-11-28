@@ -34,8 +34,8 @@ class CatalogTest(unittest.TestCase):
 
     def test_first_party_clients_and_lock(self):
         summary = catalog.validate(ROOT)
-        self.assertEqual(summary["skills"], 19)
-        self.assertEqual(summary["roles"], 6)
+        self.assertEqual(summary["skills"], 21)
+        self.assertEqual(summary["roles"], 7)
         self.assertIn("rewrite-typescript", summary["optional_packs"])
 
     def test_preview_and_bad_checksum_leave_no_files(self):

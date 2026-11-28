@@ -76,5 +76,9 @@ procedures and check that Codex and Claude receive matching copies" — the skil
 **Left half-done:** nothing uncommitted.
 - Owner O-6: planned the red-team role as R-14 (design, files, done-when), R-15 (planted-vulnerability eval) and R-16
   (red-team the studio itself). Design decision A-14.
-**Next agent should:** R-14 (red team, owner priority), then R-04 (dogfood the CLI on the catalog fixture), R-05 (independent review — best done by
+- Owner clarified O-6: the red team tells the director to fix; it never fixes code. R-14 done test-first: release-gate
+  test extended (refuses without campaign, with open high finding, resolved finding without exploit test, failing
+  exploit suite); plumbing tests (7 roles, 21 skills, redteam contract, Gate R); then implementation. 56 tests pass.
+**Next agent should:** R-15 (planted-vulnerability eval), R-04 (dogfood the CLI), R-16 (red-team the studio — Codex,
+  since Claude wrote most of it), R-05 (independent review — best done by
   Codex, since Claude wrote most of the code), R-06, R-07, R-11.

@@ -4,7 +4,7 @@ import re
 import unittest
 
 BASE = Path(__file__).resolve().parents[1]
-WORKERS = ("analyst", "rust", "client", "qa", "release")
+WORKERS = ("analyst", "rust", "client", "qa", "release", "redteam")
 COMMON = ("## Mission", "## Model", "## Inputs", "## Outputs", "## Never")
 REPORT_FIELDS = ("commit", "files", "commands", "exit codes", "test counts", "evidence", "limitations", "follow-ups")
 
@@ -40,6 +40,14 @@ class ProtocolTest(unittest.TestCase):
                 text = path.read_text(encoding="utf-8")
                 ordered(self, text, ("## Rules", "## Enforced by"))
                 self.assertRegex(text[text.find("## Enforced by"):], r"migration\.py|\.py\b|test_")
+
+    def test_red_team_reports_to_director_and_fixes_through_review(self):
+        role = (BASE / "agents/redteam.md").read_text(encoding="utf-8").lower()
+        for phrase in ("director", "exploit test", "fix contract", "re-attack", "different session", "does not fix"):
+            self.assertIn(phrase, role)
+        rules = (BASE / "protocols/red-team.md").read_text(encoding="utf-8").lower()
+        for phrase in ("production", "synthetic", "denial of service", "isolated"):
+            self.assertIn(phrase, rules)
 
     def test_precedence_is_defined(self):
         text = (BASE / "protocols/delegation.md").read_text(encoding="utf-8")

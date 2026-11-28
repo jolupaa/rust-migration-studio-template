@@ -7,7 +7,7 @@ from record_io import (PROJECT, V, atomic, commit, doc, git, head, identifier, i
 from record_discovery import baseline, discover
 from record_gate import capture, check_release, scoped_index, summary
 
-ROLES = {"analyst", "rust", "client", "qa", "release"}
+ROLES = {"analyst", "rust", "client", "qa", "release", "redteam"}
 TEMPLATES = Path(__file__).resolve().parents[1] / "templates"
 
 
@@ -30,6 +30,7 @@ def seed_files():
         "release/rollback-plan.md": b"# Rollback plan\n\nRehearse restoration, legacy routing and installed-client compatibility.\n",
         "release/readiness.json": packed({"schema_version": V, "target_commit": None, "findings": [],
                                           "backup": {"status": "pending"}, "rollback": {"status": "pending"},
+                                          "red_team": {"status": "pending"},
                                           "discovery_reviewed": False, "compatibility_reviewed": False, "owner_decision": None}),
     }
     for name in ("features", "routes", "screens", "dependencies", "integrations"):

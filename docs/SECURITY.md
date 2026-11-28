@@ -13,4 +13,12 @@
 - Reviews must come from a session other than the implementer. Sensitive auth and data changes need a separate
   security review.
 
+## Red team
+
+The `redteam` role exists only to break the application. It attacks isolated instances with synthetic data under
+`.migration/protocols/red-team.md`, proves each hole with an exploit test and tells the director, who has the owning
+role fix it; a different session reviews the fix and the red team attacks again. It never fixes code itself.
+`migration.py release-gate` refuses a release without a red-team campaign report at the integrated commit whose
+exploit suite passes, or with any open critical/high finding. Workflow: `.migration/workflows/red-team.md`.
+
 Report studio vulnerabilities privately to the maintainers rather than in a public issue.

@@ -8,7 +8,7 @@ Where everything is, what calls what, and the traps. Read the module docstrings 
 | --- | --- |
 | `AGENTS.md`, `orca.yaml`, `VERSION`, `LICENSE`, `README.md`, `CHANGELOG.md` | Template entry points; the installer merges `AGENTS.md` as a bounded block and copies the rest (`VERSION` → `.migration/VERSION`) |
 | `.migration/team.yaml`, `settings.yaml` | Role provider/model/effort; limits and profiles. JSON syntax in a `.yaml` file (parsed with `json`) |
-| `.migration/agents/` | Six role profiles (director, analyst, rust, client, qa, release) |
+| `.migration/agents/` | Seven role profiles (director, analyst, rust, client, qa, release, redteam) |
 | `.migration/protocols/` | Eight cross-cutting rules (orchestration, delegation, git, quality, security, evidence, compatibility, approvals) |
 | `.migration/workflows/` | Eleven workflow procedures (spec §7 A–I) — stubs, see R-02 |
 | `.migration/skills/<id>/SKILL.md` | Nineteen first-party skills — stubs, see R-01 |

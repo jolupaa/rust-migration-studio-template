@@ -10,7 +10,7 @@ import urllib.request
 from distribution import read, safe_path
 
 SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
-ROLES = {"director", "analyst", "rust", "client", "qa", "release"}
+ROLES = {"director", "analyst", "rust", "client", "qa", "release", "redteam"}
 CLIENTS = (".agents", ".claude")
 
 

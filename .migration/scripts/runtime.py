@@ -12,7 +12,7 @@ import tempfile
 
 from capabilities import SCOPES, catalog, doctor, orca_program, run
 
-ROLES = {"director","analyst","rust","client","qa","release"}
+ROLES = {"director","analyst","rust","client","qa","release","redteam"}
 STATE = ".migration/state/runtime.json"
 TOKEN = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}\Z")
 
@@ -97,7 +97,7 @@ def validate(root,online=False):
     roles = config(root,"team")
     settings = config(root,"settings")
     if set(roles) != ROLES:
-        raise ValueError("team.yaml must define the six studio roles.")
+        raise ValueError("team.yaml must define the seven studio roles.")
     if (set(settings) != {"schema_version","max_workers","source_profile","target_profile"} or
             settings["schema_version"] != 1 or type(settings["max_workers"]) != int or
             not 1 <= settings["max_workers"] <= 32):
