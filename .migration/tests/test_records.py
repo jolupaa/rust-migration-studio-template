@@ -1,6 +1,8 @@
 import argparse
 import hashlib
 import json
+import os
+import time
 from pathlib import Path
 import subprocess
 import sys
@@ -109,6 +111,28 @@ class RecordsTest(unittest.TestCase):
         self.assertEqual(json.loads(reports[0].read_bytes())["exit_code"], 3)
         with self.assertRaises(ValueError):
             self.cli("release-gate")
+
+    @unittest.skipIf(os.name == "nt", "process groups are POSIX-only")
+    def test_evidence_timeout_kills_the_whole_process_group(self):
+        """F-3: a timed-out check must not leave grandchildren (for example a test server) running."""
+        row = self.setup_plan()
+        with tempfile.TemporaryDirectory() as outside:
+            pidfile = Path(outside) / "grandchild.pid"
+            script = ("import pathlib, subprocess, sys, time; p = subprocess.Popen(['sleep', '60']); "
+                      "pathlib.Path(sys.argv[1]).write_text(str(p.pid)); time.sleep(60)")
+            with self.assertRaisesRegex(ValueError, "exited 124"):
+                self.cli("evidence", row["feature_id"], row["platform"], "--test", "SLOW", "--kind", "baseline",
+                         "--tool-version", "Python 3", "--timeout", "1", "--", sys.executable, "-c", script, str(pidfile))
+            pid = int(pidfile.read_text())
+            for _ in range(40):
+                try:
+                    os.kill(pid, 0)
+                except ProcessLookupError:
+                    break
+                time.sleep(0.05)
+            else:
+                os.kill(pid, 9)
+                self.fail("grandchild survived the evidence timeout")
 
     def test_symlinked_records_rejected(self):
         (self.project / "inventory/features.json").unlink()

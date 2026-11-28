@@ -144,7 +144,7 @@ to refuse). Record exact outputs. Turn the sequence into an automated test in `t
 is recorded in `docs/VERIFICATION_REPORT.md`.
 
 ### R-05 · Independent review of the other agent's commits
-**Status:** Ready for Codex — Claude's part (review of Codex's foundation) is done, findings in relay/LOG.md S2. Codex must review Claude's commits `cf1ca0e..HEAD` (CLI, resume/accept, RT-S1 fix, red-team gate, templates, relay tooling) and decide the open finding F-3 (evidence timeout leaves grandchild processes)
+**Status:** Ready for Codex — Claude's part (review of Codex's foundation) is done, findings in relay/LOG.md S2. Codex must review Claude's commits `cf1ca0e..HEAD` (CLI, resume/accept, RT-S1 fix, red-team gate, templates, relay tooling) and review the F-3 fix in `record_gate.capture` (process-group kill on evidence timeout)
 **Why:** §1/§6 require an independent reviewer for consequential changes; the author's self-check does not count.
 **Scope:** Claude's session commits `cf1ca0e..a596905` plus the relay commits after them (runtime `resume`/`accept`,
 `migration.py`, `test_cli.py`, templates, docs, CI). Codex's own foundation (`3a50b29`) should be reviewed by Claude.

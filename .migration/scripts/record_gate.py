@@ -4,6 +4,7 @@ import hashlib
 import os
 from pathlib import Path
 import re
+import signal
 import subprocess
 import tempfile
 
@@ -60,11 +61,22 @@ def capture(args, root):
     output_hash = hashlib.sha256()
     with tempfile.TemporaryFile() as log:
         try:
-            result = subprocess.run(argv, cwd=root, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
-                                    timeout=args.timeout)
-            code = result.returncode
-        except subprocess.TimeoutExpired:
-            code = 124
+            # F-3: run in its own process group so a timeout (or a leftover test server) cannot outlive the check.
+            proc = subprocess.Popen(argv, cwd=root, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
+                                    start_new_session=(os.name == "posix"))
+            try:
+                code = proc.wait(timeout=args.timeout)
+            except subprocess.TimeoutExpired:
+                code = 124
+            finally:
+                if os.name == "posix":
+                    try:
+                        os.killpg(proc.pid, signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
+                else:
+                    proc.kill()
+                proc.wait()
         except OSError:
             code = 127
         length = log.tell()

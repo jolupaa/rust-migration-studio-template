@@ -101,9 +101,9 @@ procedures and check that Codex and Claude receive matching copies" — the skil
     docs/SECURITY.md (no code change).
   - F-2 (low): deleting a managed file makes `update` report a conflict. Conservative by design; documented in
     docs/UPDATING.md.
-  - F-3 (low, open, for Codex): `record_gate.capture` uses `subprocess.run(timeout=…)`, which kills only the direct
-    child; a test that spawns servers can leave grandchildren running after a timeout. Suggested fix: Popen with
-    `start_new_session=True` and `os.killpg` on timeout, plus a test.
+  - F-3 (low): `record_gate.capture` killed only the direct child on timeout, leaving grandchildren (test servers)
+    running. Fixed test-first (`test_evidence_timeout_kills_the_whole_process_group` failed, then passed): the check
+    runs in its own process group, killed on timeout and after completion. Needs Codex's review (its code).
 - R-11 done: manifest name rule relaxed to lowercase `*.md` and `references/*.md` (test first: scripts, nesting and
   traversal still refused); pinned `superpowers-quality` (verification-before-completion, receiving-code-review,
   test-driven-development) and `swiftui-pro`; downloads were hashed in an isolated scratch dir and scanned (no risky
