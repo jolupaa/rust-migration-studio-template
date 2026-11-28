@@ -73,8 +73,8 @@ Because of rule 2, the files are already current.
 
 ## 6. Snapshot (keep this short; details live in relay/)
 
-- **Latest state:** see `python3 relay/status.py`. At the time of writing, 47 tests pass on Python 3.14 and 3.10; the
+- **Latest state:** see `python3 relay/status.py`. At the time of writing, 48 tests pass on Python 3.14 and 3.10; the
   CLI, installer, records, Orca adapter (double-tested), offline evals and a live loopback pilot work.
-- **Biggest gap:** the 19 skills and 11 workflows are stubs (R-01, R-02). That is the next work.
+- **Biggest gap:** the 11 workflows, role profiles and protocols are stubs (R-02, R-03). Skills are done (R-01).
 - **Needs the owner:** live Orca test (P-1), push/CI/PR (P-2), `/tmp` worktree cleanup (P-3), live-eval budget (P-4).
 - **Before publishing the template:** delete `HANDOFF.md` and `relay/` (they contain local paths and session IDs).

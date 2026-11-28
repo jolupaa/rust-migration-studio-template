@@ -14,7 +14,7 @@ Spec = `/home/jolupa/Descargas/rust_migration_studio_specification.md` (sections
 ## Open tasks, in priority order
 
 ### R-01 · Deepen the 19 first-party skills to the spec's structure
-**Status:** In progress (Claude, S2) — 15/19 rewritten. Remaining: react-native-to-swiftui, react-native-to-compose, visual-parity-testing, staged-cutover-and-rollback (the structure test lists them).
+**Status:** Done (see `git log --grep R-01`) — all 19 skills rewritten; `test_skills_follow_the_specification_structure` passes
 **Why:** every `.migration/skills/*/SKILL.md` is a ~100-word paragraph stub with no sections (measured 2026-11-28:
 96–130 words, zero `##` headings). §8 requires concise but complete skills: a trigger description, required inputs,
 procedure, constraints, completion criteria, and an explicit statement of when the skill does not apply. The spec's
@@ -136,13 +136,13 @@ with owner approval.
 | # | Criterion | Status | Evidence / remaining task |
 | --- | --- | --- | --- |
 | 1 | Clean checkout previews, installs, preserves host files, upgrades safely | Met | `test_cli.py`, `test_distribution.py` |
-| 2 | Client config and skill discovery; overrides validate against real capabilities | Partly | Codex catalog validated live; Claude catalog path not run live; skills are stubs (R-01) |
+| 2 | Client config and skill discovery; overrides validate against real capabilities | Partly | Codex catalog validated live; Claude catalog path not run live; skills complete (R-01 done) |
 | 3 | Director creates/resumes a real Orca Run, dispatches, recovers without duplicates | Partly | Double-tested only (`test_runtime.py`); live run R-09 |
 | 4 | Discover an app, evidence-backed baseline, valid plan and task graph | Partly | Unit fixtures in `test_records.py`; dogfood R-04 |
 | 5 | Full-stack fixture: migrated slice, legacy/new comparison, independent review | Partly | Pilot comparison passes (`evals/results/pilot-2026-11-28.json`); review via records flow not yet recorded |
 | 6 | Parity matrix rejects missing evidence, stale commits, invalid statuses, unapproved exclusions | Met | `test_records.py` |
 | 7 | Automated tests incl. adverse and recovery cases | Met | 47 tests; list in `docs/VERIFICATION_REPORT.md` |
-| 8 | Documentation of setup, usage, customization, troubleshooting, verification, limitations | Partly | `docs/*.md` written; skills/workflows/roles thin (R-01–R-03) |
+| 8 | Documentation of setup, usage, customization, troubleshooting, verification, limitations | Partly | `docs/*.md` and skills written; workflows/roles/protocols thin (R-02, R-03) |
 | 9 | Nothing unsupported, fabricated or unlicensed presented as working | Ongoing | `docs/VERIFICATION_REPORT.md` "Not run" table; keep it truthful |
 
 ## Spec milestones (§13) — coverage
@@ -151,7 +151,7 @@ with owner approval.
 | --- | --- |
 | 1 Foundation | Done |
 | 2 Orchestration | Done against the double; live pending (R-09) |
-| 3 Migration knowledge | Files exist; content depth pending (R-01, R-02, R-03, R-11) |
+| 3 Migration knowledge | Skills complete (R-01); workflows, roles, protocols and external packs pending (R-02, R-03, R-11) |
 | 4 Verification | Done (records, schemas, gates, templates) |
 | 5 Tool integration | Done for detection and CI; WASM/DB pending (R-06, R-07) |
 | 6 Evaluations | Offline done; live pending (R-12) |
@@ -174,4 +174,5 @@ with owner approval.
 | Record templates, first live pilot | `2064dea` | Claude |
 | Docs, CI, verification report, director commands | `9a50421` | Claude |
 | Relay notes out of host installs | `a596905` | Claude |
-| Relay documentation package (`HANDOFF.md`, `relay/`) | see `relay/LOG.md` | Claude |
+| Relay documentation package (`HANDOFF.md`, `relay/`) | `40ef2c5` | Claude |
+| R-01: skill structure test and 19 rewritten skills | `git log --grep R-01` | Claude |

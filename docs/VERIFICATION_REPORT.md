@@ -8,7 +8,7 @@ commit that adds this file.
 
 | Check | Command | Result |
 | --- | --- | --- |
-| Studio test suite (installer, catalog, records, runtime adapter, evaluator, templates, end-to-end CLI) | `python3 .migration/scripts/migration.py test` | 46/46 pass on Python 3.14 and 3.10 |
+| Studio test suite (installer, catalog, records, runtime adapter, evaluator, templates, end-to-end CLI) | `python3 .migration/scripts/migration.py test` | 48/48 pass on Python 3.14 and 3.10 |
 | Clean-checkout install, host setup/status/test, refused re-install, update | `test_cli.CliTest` (part of the suite) | pass |
 | Configuration, skills, records | `migration.py validate` | pass |
 | Live model catalog validation | `migration.py validate --online` | pass; six Codex roles resolved via `codex app-server model/list` |
@@ -37,9 +37,8 @@ unapproved spending in live evaluations and critical failures that must not be a
 
 ## Known limitations
 
-- The 19 first-party skills (~100 words each) and 11 workflows (~50 words each) are stubs: present, discoverable
-  and validated for frontmatter, but without the full procedure/constraints/completion structure the specification
-  requires. Tracked as R-01 and R-02.
+- The 11 workflows (~50 words each), role profiles and protocols are still short (R-02, R-03). The 19 skills follow
+  the specification's structure, enforced by `test_skills_follow_the_specification_structure`.
 - The pilot's browser step needs a Chromium matching playwright-core 1.65.1 or an explicit `--browser` path.
 - The first source profile (React Native/Expo, Express, Next.js) is the only one; other stacks are reported as
   unsupported rather than converted.

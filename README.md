@@ -58,7 +58,7 @@ canonical skill source, and bounded blocks in `AGENTS.md`, `CLAUDE.md` and `.git
 
 ## Limitations
 
-- The 19 skills and 11 workflows are short stubs today; their full procedures are in progress.
+- The 11 workflows and the role profiles are short today; their full procedures are in progress.
 - Verified on Linux x86_64 only. The pilot ran the Linux Axum backend and Chromium SSR web; iOS, Android, WASM CSR and
   PostgreSQL have not run (`evals/results/pilot-2026-11-28.json`).
 - The Orca adapter is tested against a recorded double of Orca 1.4.278. A live worker dispatch has not been exercised
