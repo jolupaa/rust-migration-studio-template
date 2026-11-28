@@ -1,0 +1,155 @@
+#!/usr/bin/env python3
+"""Relay turn control between Claude and Codex, driven by live usage from Orca.
+
+  python3 relay/turn.py status                 # whose turn, both agents' usage, who may work now
+  python3 relay/turn.py claim <agent>          # start of a session: take the turn
+  python3 relay/turn.py should-handoff <agent> # exit 0 = hand off now (usage at threshold), 1 = keep working
+  python3 relay/turn.py handoff <from> <to>    # end of a session: give the turn to the other agent
+  python3 relay/turn.py pause "<reason>"       # stop the relay (waiting for the owner); automations skip
+  python3 relay/turn.py resume                 # re-enable after a pause
+  python3 relay/turn.py done                   # all work finished; automations skip forever
+  python3 relay/turn.py precheck <agent>       # used by the Orca automation: exit 0 = launch this agent now
+
+Usage comes from `orca account list --json` (result.rateLimits.<agent>.session / .weekly, usedPercent and resetsAt
+in epoch milliseconds). A window whose resetsAt has passed counts as reset. Thresholds: hand off at 90% of the
+5-hour window or 95% of the weekly window. Precheck rule: never launch while a relay agent is working or the relay is
+paused/done; the turn holder runs when it has usage; the other agent takes over when the holder has none and it does
+(so when both are out, whichever resets first resumes first).
+"""
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import time
+
+ROOT = Path(__file__).resolve().parents[1]
+STATE = ROOT / "relay/STATE.json"
+ORCA = os.environ.get("ORCA_CLI_COMMAND") or "/home/jolupa/.config/orca/linux-orca-cli-shim/orca"
+AGENTS = ("claude", "codex")
+LIMITS = {"session": 90, "weekly": 95}
+# Known long-lived chats of each agent (they may change after an Orca restart).
+CHATS = {"27075309-4b8f-41a9-95d5-6d2ff4310b1e", "e3ba402b-fd0e-4ae5-bd0e-19ed7fd11deb"}
+
+
+def other(agent):
+    return AGENTS[1 - AGENTS.index(agent)]
+
+
+def load():
+    if STATE.exists():
+        return json.loads(STATE.read_text(encoding="utf-8"))
+    return {"turn": "claude", "status": "working", "note": "", "updated": None, "history": []}
+
+
+def save(state, event):
+    state["updated"] = time.strftime("%Y-%m-%d %H:%M:%S")
+    state.setdefault("history", []).append(f"{state['updated']} {event}")
+    state["history"] = state["history"][-30:]
+    tmp = STATE.with_suffix(".tmp")
+    tmp.write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
+    os.replace(tmp, STATE)
+
+
+def orca(*args):
+    result = subprocess.run([ORCA, *args, "--json"], capture_output=True, text=True, timeout=60)
+    return json.loads(result.stdout)["result"]
+
+
+def usage():
+    """{agent: {"session": pct, "weekly": pct, "resets": {...}}}; None for an agent Orca cannot report."""
+    now = time.time() * 1000
+    report = {}
+    limits = orca("account", "list").get("rateLimits", {})
+    for agent in AGENTS:
+        row = limits.get(agent) or {}
+        if row.get("status") != "ok":
+            report[agent] = None
+            continue
+        entry = {"resets": {}}
+        for window in ("session", "weekly"):
+            data = row.get(window) or {}
+            reset = data.get("resetsAt")
+            entry[window] = 0 if reset and reset < now else data.get("usedPercent", 0)
+            entry["resets"][window] = time.strftime("%a %d %b %H:%M", time.localtime(reset / 1000)) if reset else None
+        report[agent] = entry
+    return report
+
+
+def available(entry):
+    return entry is not None and entry["session"] < LIMITS["session"] and entry["weekly"] < LIMITS["weekly"]
+
+
+def relay_agent_working():
+    worktree = str(ROOT)
+    for row in orca("agent", "list").get("agents", []):
+        here = row.get("worktreeId", "").endswith("::" + worktree) or row.get("orcaSessionId") in CHATS
+        if here and row.get("agent") in AGENTS and row.get("state") == "working":
+            return f"{row['agent']} session {row['orcaSessionId']} is working"
+    return None
+
+
+def decide(agent, state, report):
+    if state["status"] in {"paused", "done"}:
+        return False, f"relay is {state['status']}: {state.get('note', '')}"
+    busy = relay_agent_working()
+    if busy:
+        return False, busy
+    holder = state["turn"]
+    if agent == holder:
+        return (available(report[agent]), f"{agent} holds the turn; usage {report[agent]}")
+    if not available(report[holder]) and available(report[agent]):
+        return True, f"{holder} holds the turn but has no usage; {agent} takes over"
+    return False, f"turn belongs to {holder}"
+
+
+def main(argv):
+    if not argv:
+        print(__doc__)
+        return 2
+    command, rest = argv[0], argv[1:]
+    state = load()
+    if command == "status":
+        report = usage()
+        print(json.dumps({"turn": state["turn"], "status": state["status"], "note": state.get("note"),
+                          "updated": state.get("updated"), "usage": report,
+                          "may_launch": {a: decide(a, state, report)[0] for a in AGENTS},
+                          "thresholds": LIMITS}, indent=2))
+        return 0
+    if command == "precheck":
+        ok, reason = decide(rest[0], state, usage())
+        print(("LAUNCH " if ok else "SKIP ") + reason)
+        return 0 if ok else 1
+    if command == "should-handoff":
+        entry = usage()[rest[0]]
+        hand = not available(entry)
+        print(("HAND OFF NOW " if hand else "KEEP WORKING ") + json.dumps(entry))
+        return 0 if hand else 1
+    if command == "claim":
+        state.update(turn=rest[0], status="working", note="", session=os.environ.get("ORCA_AGENT_SESSION_ID"))
+        save(state, f"{rest[0]} claimed the turn")
+    elif command == "handoff":
+        source, target = rest[0], rest[1]
+        if state["turn"] != source:
+            print(f"Refused: the turn belongs to {state['turn']}, not {source}.")
+            return 1
+        state.update(turn=target, status="waiting", note=f"handed off by {source}")
+        save(state, f"{source} handed off to {target}")
+    elif command == "pause":
+        state.update(status="paused", note=" ".join(rest) or "paused")
+        save(state, f"paused: {state['note']}")
+    elif command == "resume":
+        state.update(status="waiting", note="")
+        save(state, "resumed")
+    elif command == "done":
+        state.update(status="done", note="all relay tasks finished")
+        save(state, "done")
+    else:
+        print(__doc__)
+        return 2
+    print(json.dumps({k: state[k] for k in ("turn", "status", "note", "updated")}))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -34,42 +34,58 @@ IDs can change after a restart: confirm with `/home/jolupa/.config/orca/linux-or
 
 ## 3. Relay rules (from the owner)
 
-1. **One writer at a time.** The active agent owns the worktree; the other stays idle. Never message the other agent
-   while you are still working — that would wake a second writer.
-2. **Document as you go, not only at the end.** Every commit that completes or advances a task also updates
+1. **Keep going until all the work is done.** The relay repeats — Claude → Codex → Claude → … — until every task in
+   `relay/TASKS.md` is Done or needs an owner decision. Each agent gives the next one exactly these instructions.
+2. **One writer at a time.** The agent holding the turn (`relay/STATE.json`) owns the worktree; the other stays idle.
+   Never message the other agent while you are still working — that would wake a second writer.
+3. **Document as you go, not only at the end.** Every commit that completes or advances a task also updates
    `relay/TASKS.md` (status) and, at least once per session, `relay/LOG.md`. The next agent must be able to continue
    from the files alone, with no chat history.
-3. **Hand off before you run out.** When your usage is close to its limit, run the handoff checklist below.
-4. **Weekly limits.** If either agent has exhausted its weekly usage, the agent whose usage resets **sooner**
-   continues. Record every reset time you know in the table below at each handoff.
+4. **Hand off before you run out.** After every commit run `python3 relay/turn.py should-handoff <you>`. When it
+   prints `HAND OFF NOW` (5-hour window ≥ 90% or weekly ≥ 95%), run the handoff checklist below.
+5. **Weekly limits.** If the agent holding the turn has no usage, the other agent takes over as soon as it has some;
+   when both are out, whichever resets sooner resumes first. `relay/turn.py` and the automations enforce this.
 
-## 4. Handoff checklist (outgoing agent)
+## 4. How the relay runs itself
+
+- **Usage** for both agents comes from Orca: `orca account list --json` → `result.rateLimits.{claude,codex}`
+  (`session` = 5-hour window, `weekly`, each with `usedPercent` and `resetsAt` in ms). `python3 relay/turn.py status`
+  prints it with whose turn it is and who may launch now.
+- **Turn state** lives in `relay/STATE.json` (`turn`, `status`: `working` | `waiting` | `paused` | `done`).
+  Commands: `claim <you>` at the start of a session, `handoff <you> <other>` at the end, `pause "<reason>"` when only
+  owner decisions remain, `resume` after the owner answers, `done` when nothing is left.
+- **Two Orca automations** run every 20 minutes in this worktree: `Rust relay - codex` (id
+  `1c27d0b6-3027-4dc6-8bda-19de051b7585`) and `Rust relay - claude` (id `6409ff19-449e-432b-8011-f6ef6a27afe1`).
+  Each first runs the precheck `python3 relay/turn.py precheck <agent>` (no model usage). It launches a fresh agent
+  session only if the relay is not paused/done, no relay agent is working, and it is that agent's turn with usage
+  available — or the turn holder has no usage and this agent does. The launched session's prompt says: claim, read
+  this file, continue the top Ready task, document, hand off at the threshold.
+- So a handoff to an agent that is rate-limited needs no timing: its automation starts it after its reset. An agent cut
+  off mid-turn is resumed the same way, because rule 3 keeps the files current.
+- Owner controls: `orca automations list --json`; stop the relay with `python3 relay/turn.py pause "owner stop"` or
+  `orca automations remove <id>`.
+
+## 5. Handoff checklist (outgoing agent)
 
 1. Finish or cleanly park the current step: the suite must pass (`python3 .migration/scripts/migration.py test`), or
    the failing test and its cause are written in `relay/LOG.md` under **Left half-done**.
-2. Update `relay/TASKS.md` statuses, append/complete your `relay/LOG.md` entry (template at the top of that file),
-   update the reset table below.
-3. Commit everything: `git add -A && git commit` (never leave work uncommitted; `/tmp` is wiped on reboot).
-4. Copy `relay/handoff-message.md` to a scratch file, fill in the last line (SHA, tests, task), and send it:
-
-   ```bash
-   /home/jolupa/.config/orca/linux-orca-cli-shim/orca orchestration send \
-     --to orca_session_id:<other agent> --type handoff \
-     --subject "Rust Migration Studio relay" --body-file <filled copy> --json
-   ```
-
+2. Update `relay/TASKS.md` statuses and complete your `relay/LOG.md` entry (template at the top of that file).
+3. Run `python3 relay/turn.py handoff <you> <other>`, then commit everything (`git add -A && git commit`). Never leave
+   work uncommitted; `/tmp` is wiped on reboot.
+4. If the other agent has usage now (`turn.py status`), also mail its chat so it starts at once: copy
+   `relay/handoff-message.md`, fill in the last line, and send it with
+   `/home/jolupa/.config/orca/linux-orca-cli-shim/orca orchestration send --to orca_session_id:<other chat>
+   --type handoff --subject "Rust Migration Studio relay" --body-file <filled copy> --json`.
+   If it has no usage, skip the mail — a mail to a rate-limited agent only produces a failed turn; its automation
+   will start it after the reset.
 5. Tell the owner, in your final reply, that you handed off and to whom.
 
-If you stop without warning (usage cut off mid-turn), the owner tells the other agent: "read HANDOFF.md and continue".
-Because of rule 2, the files are already current.
+## 5b. Usage at the last check
 
-## 5. Known usage resets
-
-| Agent | Window | Resets (local time) | Recorded by / source |
+| Agent | 5-hour window | Weekly | Checked |
 | --- | --- | --- | --- |
-| Codex | weekly — 18% used | 2026-12-04 ~23:43 | Claude, 2026-11-28 13:40, from `~/.codex/sessions` (`relay/status.py` prints live values) |
-| Codex | 5-hour | rolls every 5 h; last record already reset | same |
-| Claude | 5-hour and weekly | not readable by the agent; the owner can check `/usage` | — |
+| Claude | 45%, resets Sat 28 Nov 15:19 | 85%, resets Thu 03 Dec 08:59 | 2026-11-28 14:03 via `turn.py status` |
+| Codex | 100%, resets Sat 28 Nov 15:33 | 35%, resets Fri 04 Dec 23:43 | same |
 
 ## 6. Snapshot (keep this short; details live in relay/)
 

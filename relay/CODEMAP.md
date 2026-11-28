@@ -70,6 +70,14 @@ Orca state.
 | `test_templates.py` | Templates present; JSON placeholders fail until filled |
 | `test_cli.py` | End-to-end clean-checkout install, host setup/status/test, update; relay files never released (template checkout only) |
 
+## Relay tooling (not shipped)
+
+| File | Purpose |
+| --- | --- |
+| `relay/turn.py` | Turn state + live usage from `orca account list`; `precheck` used by the two Orca automations |
+| `relay/STATE.json` | Whose turn it is and relay status; written only by `turn.py` |
+| `relay/status.py` | Read-only overview for an arriving agent |
+
 ## Traps
 
 - The installer ships **committed** `HEAD` only. Uncommitted edits are invisible to `install`; `test_cli.py` copies

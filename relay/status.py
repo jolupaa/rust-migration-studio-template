@@ -123,7 +123,11 @@ def main():
         tests()
     if not args.no_orca:
         orca_agents()
-    codex_limits()
+    if not args.no_orca:
+        section("Turn and live usage (relay/turn.py status)")
+        print(sh(sys.executable, "relay/turn.py", "status", timeout=120)[1])
+    else:
+        codex_limits()
     print("\nNext: read HANDOFF.md, then the top open task in relay/TASKS.md.")
 
 

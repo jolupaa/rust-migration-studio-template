@@ -4,6 +4,8 @@ The single source of truth for what is left. Work top-down through **Ready** tas
 **Needs owner** without the owner's recorded answer in `relay/DECISIONS.md`. When you finish a task: set its status
 to `Done (<commit>)`, move it to the Done list, add a `relay/LOG.md` entry, and commit all three in the same commit.
 
+Keep working through Ready tasks until none is left; then `python3 relay/turn.py pause "waiting for owner decisions"`.
+
 Statuses: `Ready` (do it now, no approval needed) · `In progress (<agent>)` · `Needs owner` · `Blocked (<why>)` ·
 `Done (<commit>)`. `python3 relay/status.py` lists every task that is not Done.
 
@@ -176,3 +178,4 @@ with owner approval.
 | Relay notes out of host installs | `a596905` | Claude |
 | Relay documentation package (`HANDOFF.md`, `relay/`) | `40ef2c5` | Claude |
 | R-01: skill structure test and 19 rewritten skills | `git log --grep R-01` | Claude |
+| Self-running relay: `relay/turn.py`, `relay/STATE.json`, two Orca automations (O-5, A-12) | see `git log -- relay/turn.py` | Claude |
