@@ -37,6 +37,9 @@ unapproved spending in live evaluations and critical failures that must not be a
 
 ## Known limitations
 
+- The 19 first-party skills (~100 words each) and 11 workflows (~50 words each) are stubs: present, discoverable
+  and validated for frontmatter, but without the full procedure/constraints/completion structure the specification
+  requires. Tracked as R-01 and R-02.
 - The pilot's browser step needs a Chromium matching playwright-core 1.65.1 or an explicit `--browser` path.
 - The first source profile (React Native/Expo, Express, Next.js) is the only one; other stacks are reported as
   unsupported rather than converted.

@@ -10,7 +10,7 @@ First pre-release of the studio.
   the installed Codex and Claude Code catalogs, and local overrides in `.migration/local/`.
 - Native Orca adapter: Run binding, task-graph registration, scoped dispatch with worker limits and write-scope
   overlap checks, independent acceptance, and `resume` reconciliation of lost receipts and workers.
-- Nineteen first-party migration skills, eleven workflows, eight protocols, two profiles and one pinned optional
-  external skill pack.
+- Nineteen first-party migration skills and eleven workflows (initial stubs), eight protocols, two profiles and one
+  pinned optional external skill pack.
 - Versioned schemas and records: discovery, baseline, parity matrix, evidence receipts, review identity and release gate.
 - Evaluation suite: ten deterministic offline cases, an opt-in budgeted live comparison runner and a loopback pilot.

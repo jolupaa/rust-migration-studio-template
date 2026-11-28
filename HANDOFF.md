@@ -1,59 +1,80 @@
-# Agent relay handoff
+# Start here — agent relay handoff
 
-The owner runs this build as a relay between two agents in Orca:
+You are taking over the build of **Rust Migration Studio** (a reusable multi-agent Rust migration framework for
+Orca) from another agent. This file tells you how the relay works and what to read, in order. Do not start coding
+before step 3.
 
-- **Claude** (main agent): Orca chat `orca_session_id:e3ba402b-fd0e-4ae5-bd0e-19ed7fd11deb`, opened in
-  `/home/jolupa/orca/projects/rust-migration`. Its ID may change; confirm with `orca agent list --json`.
-- **Codex** ("Rust migration studio"): Orca chat `orca_session_id:27075309-4b8f-41a9-95d5-6d2ff4310b1e`, working in
-  this worktree (`/home/jolupa/orca/workspaces/rust-migration/ridgehead`, branch `jolupaa/rust-migration-studio`).
+## 1. Orient (5 minutes)
 
-## Relay rules
+```bash
+cd /home/jolupa/orca/workspaces/rust-migration/ridgehead
+python3 relay/status.py          # Git state, open tasks, test results, agent states, Codex usage windows
+```
 
-1. One writer at a time. The active agent owns this worktree; the other stays idle.
-2. When the active agent is close to its usage limit, it commits work in progress, updates this file, and sends the
-   other agent an Orca mail:
-   `orca orchestration send --to orca_session_id:<other> --type handoff --subject "Rust Migration Studio relay" --body-file <file> --json`.
-   The mail asks the other agent to continue from this file once its usage is available.
-3. If an agent runs out of **weekly** usage, the agent whose usage resets sooner continues. Record known reset times
-   below at every handoff. Codex's limits can be read from `~/.codex/sessions/**/*.jsonl` (`rate_limits` in
-   `token_count` events: `primary` is the 5-hour window, `secondary` the weekly window, `resets_at` in epoch seconds).
-4. The receiving agent reads this file and `git log`, runs the test suite, then continues with **Next steps**.
+Then read, in this order:
 
-## Known usage resets
+1. `relay/TASKS.md` — **what to do next**: prioritized task board with steps and "done when" criteria, plus the
+   spec-coverage tables. Take the top task whose status is `Ready`.
+2. `relay/LOG.md` — the last entry says exactly where the previous agent stopped and anything left half-done.
+3. `relay/DECISIONS.md` — owner decisions (binding), pending owner questions (do not act on them unanswered),
+   and agent decisions with their reasons.
+4. `relay/CODEMAP.md` — module map, flows, tests and traps.
+5. The spec, `/home/jolupa/Descargas/rust_migration_studio_specification.md`, only the sections your task cites.
 
-| Agent | Window | Resets (local time) | Recorded |
+## 2. Who is who
+
+| Agent | Orca address | Where it runs |
+| --- | --- | --- |
+| Claude (main agent) | `orca_session_id:e3ba402b-fd0e-4ae5-bd0e-19ed7fd11deb` | chat in `/home/jolupa/orca/projects/rust-migration` |
+| Codex ("Rust migration studio") | `orca_session_id:27075309-4b8f-41a9-95d5-6d2ff4310b1e` | chat in this worktree |
+
+IDs can change after a restart: confirm with `/home/jolupa/.config/orca/linux-orca-cli-shim/orca agent list --json`
+(never run bare `orca` on Linux outside Orca terminals). Both agents work in **this** worktree, on branch
+`jolupaa/rust-migration-studio`. Do not push or merge to `main` without the owner (see `relay/DECISIONS.md` P-2).
+
+## 3. Relay rules (from the owner)
+
+1. **One writer at a time.** The active agent owns the worktree; the other stays idle. Never message the other agent
+   while you are still working — that would wake a second writer.
+2. **Document as you go, not only at the end.** Every commit that completes or advances a task also updates
+   `relay/TASKS.md` (status) and, at least once per session, `relay/LOG.md`. The next agent must be able to continue
+   from the files alone, with no chat history.
+3. **Hand off before you run out.** When your usage is close to its limit, run the handoff checklist below.
+4. **Weekly limits.** If either agent has exhausted its weekly usage, the agent whose usage resets **sooner**
+   continues. Record every reset time you know in the table below at each handoff.
+
+## 4. Handoff checklist (outgoing agent)
+
+1. Finish or cleanly park the current step: the suite must pass (`python3 .migration/scripts/migration.py test`), or
+   the failing test and its cause are written in `relay/LOG.md` under **Left half-done**.
+2. Update `relay/TASKS.md` statuses, append/complete your `relay/LOG.md` entry (template at the top of that file),
+   update the reset table below.
+3. Commit everything: `git add -A && git commit` (never leave work uncommitted; `/tmp` is wiped on reboot).
+4. Copy `relay/handoff-message.md` to a scratch file, fill in the last line (SHA, tests, task), and send it:
+
+   ```bash
+   /home/jolupa/.config/orca/linux-orca-cli-shim/orca orchestration send \
+     --to orca_session_id:<other agent> --type handoff \
+     --subject "Rust Migration Studio relay" --body-file <filled copy> --json
+   ```
+
+5. Tell the owner, in your final reply, that you handed off and to whom.
+
+If you stop without warning (usage cut off mid-turn), the owner tells the other agent: "read HANDOFF.md and continue".
+Because of rule 2, the files are already current.
+
+## 5. Known usage resets
+
+| Agent | Window | Resets (local time) | Recorded by / source |
 | --- | --- | --- | --- |
-| Codex | weekly (18% used) | 2026-12-04 ~23:43 | 2026-11-28 13:40 by Claude, from Codex logs |
-| Claude | weekly | unknown to the agent; the owner can check `/usage` | 2026-11-28 |
+| Codex | weekly — 18% used | 2026-12-04 ~23:43 | Claude, 2026-11-28 13:40, from `~/.codex/sessions` (`relay/status.py` prints live values) |
+| Codex | 5-hour | rolls every 5 h; last record already reset | same |
+| Claude | 5-hour and weekly | not readable by the agent; the owner can check `/usage` | — |
 
-## Current state
+## 6. Snapshot (keep this short; details live in relay/)
 
-Updated 2026-11-28 by Claude.
-
-- Codex and three of its worker subagents built the foundation in parallel worktrees (`/tmp/ridge-orca-runtime`,
-  `/tmp/ridge-records`, `/tmp/ridge-evals-2811`). Claude consolidated those into this worktree (commit `3a50b29`).
-  The `/tmp` worktrees are now redundant copies and can be removed with `git worktree remove` once no longer needed.
-- Test suite: `python3 .migration/scripts/migration.py test` — 47 tests, all pass on Python 3.14 and 3.10.
-- Done by Claude: runtime test double fix; `migration.py` CLI (all spec commands); `runtime.resume` and
-  `runtime.accept`; end-to-end CLI install/update test; `.gitignore` fix (the `target/` rule had excluded
-  `.migration/profiles/target/`); the six record templates; first live pilot
-  (`evals/results/pilot-2026-11-28.json`); README, CHANGELOG, all eight docs guides, evals and Orca integration
-  notes; `.github/workflows/ci.yml`; `docs/VERIFICATION_REPORT.md`. This file moved from `docs/` to the repo root
-  because the installer ships `docs/**` to every host (a test now guards that).
-- Verified live: `validate --online` resolves real Codex models; `eval --offline` passes 10/10; pilot passes for
-  the Linux backend and Chromium SSR web.
-- Pilot reproduction: `cargo build --locked` in `evals/fixtures/catalog/replacement`, then
-  `python3 evals/runner/pilot.py --browser ~/.cache/ms-playwright/chromium-1248/chrome-linux64/chrome`
-  (playwright-core 1.65.1 wants chromium_headless_shell-1255, which is not downloaded on this host).
-
-## Next steps
-
-Each item below needs an owner decision or spends resources; ask before doing it.
-
-1. **Live Orca smoke test** of `start --here` / `resume` against the real runtime in a throwaway fixture host, then
-   one live worker dispatch (spends model usage). Spec acceptance criterion 3.
-2. **Push the branch and run CI** on GitHub (`jolupaa/rust-migration-studio`), then open a PR to `main`.
-3. **WASM and PostgreSQL** pilot coverage: `rustup target add wasm32-unknown-unknown`, install Trunk, add a CSR
-   check and a database-backed fixture. iOS needs macOS/Xcode; Android needs SDK/NDK configuration.
-4. **Clean up** the redundant `/tmp/ridge-*` worktrees (`git worktree remove`).
-5. **Before publishing the template**: delete this `HANDOFF.md` (it holds local paths and session IDs).
+- **Latest state:** see `python3 relay/status.py`. At the time of writing, 47 tests pass on Python 3.14 and 3.10; the
+  CLI, installer, records, Orca adapter (double-tested), offline evals and a live loopback pilot work.
+- **Biggest gap:** the 19 skills and 11 workflows are stubs (R-01, R-02). That is the next work.
+- **Needs the owner:** live Orca test (P-1), push/CI/PR (P-2), `/tmp` worktree cleanup (P-3), live-eval budget (P-4).
+- **Before publishing the template:** delete `HANDOFF.md` and `relay/` (they contain local paths and session IDs).

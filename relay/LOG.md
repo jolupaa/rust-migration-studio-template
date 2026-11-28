@@ -1,0 +1,66 @@
+# Session log
+
+Append one entry per agent session, newest last. Record facts a successor cannot recover from Git alone: what you
+tried, what failed and why, what you verified, where you stopped, and anything half-done. Times are local
+(Europe/Madrid, UTC+1).
+
+Entry template:
+
+```markdown
+## S<n> · <Agent> · <date> <start>–<end>
+**Started from:** <commit> · **Ended at:** <commit> · **Why it ended:** <handoff / usage limit / owner stop>
+**Did:** …
+**Verified:** <command> → <result>
+**Found:** problems, surprises, false assumptions
+**Left half-done:** exact file/function and next step, or "nothing"
+**Next agent should:** <task IDs from relay/TASKS.md>
+```
+
+---
+
+## S1 · Codex · 2026-11-28 ~10:30–10:41
+**Started from:** `4807f35` (empty initial commit) · **Ended at:** no commit (all work left uncommitted)
+**Why it ended:** the session stopped mid-turn at 10:41; most likely a usage limit (not confirmed).
+**Did:** read the spec (`/home/jolupa/Descargas/rust_migration_studio_specification.md`); inspected
+`jolupaa/game-studio-template` at `558749b535bda95aadf722efe245bb3a5c9ef887` and Orca 1.4.278; wrote
+`docs/IMPLEMENTATION.md` (milestones and risk register); built the installer (`distribution.py`), skill catalog
+(`catalog.py`), role/skill/profile/protocol/workflow files and their tests in this worktree. Spawned three workers in
+detached worktrees: Orca runtime adapter (`/tmp/ridge-orca-runtime`), records/evidence (`/tmp/ridge-records`),
+evaluations and pilot (`/tmp/ridge-evals-2811`). Their Orca subagent rows show `failed`, but their files were
+written.
+**Verified:** installer tests passed (Codex's last message: "first five tests").
+**Left half-done:** Codex's last message said it would next "use the skill-creator guidance to write the migration
+procedures and check that Codex and Claude receive matching copies" — the skills were left as stubs (now R-01).
+`migration.py` did not exist.
+
+## S2 · Claude · 2026-11-28 13:34–
+**Started from:** `4807f35` + uncommitted work in four worktrees · **Ended at:** see latest commit
+**Why it ended:** (fill in at handoff)
+**Did:**
+- Consolidated the three `/tmp` worker outputs into this worktree (no file overlaps) and committed `3a50b29`.
+- Runtime: 5 of 7 tests failed because `OrcaDouble` lacked `agent list` (called by `session_provider` when
+  `ORCA_AGENT_SESSION_ID` is set). Verified the real Orca 1.4.278 `agent list --json` shape (`orcaSessionId`,
+  `worktreeId`, `agent`, `state`) and fixed the double, not the adapter. Added two negative tests. `cf1ca0e`.
+- Wrote `migration.py` wiring every spec command; added `runtime.resume` (reconcile, never claim lost work done,
+  `--adopt` only from an inactive director) and `runtime.accept` (independent acceptance for completed tasks), all
+  test-first. Added `test_cli.py` (clean-checkout install into a fixture host, host commands, update). `94eb905`.
+- The CLI test exposed a real bug: `.gitignore` rule `target/` excluded `.migration/profiles/target/`, so the
+  target profile was never committed or installed. Fixed with `!/.migration/profiles/target/`. `94eb905`.
+- Added six templates and `test_templates.py`; built the Rust replacement and ran the pilot. `2064dea`.
+- Wrote README, CHANGELOG, eight docs guides, evals and Orca notes, CI workflow, verification report. `9a50421`.
+- Moved relay notes out of `docs/` because the installer ships `docs/**` to every host. `a596905`.
+- Owner asked for exhaustive handoff documentation: wrote `relay/` (TASKS, LOG, DECISIONS, CODEMAP, status.py,
+  handoff-message template) and rewrote `HANDOFF.md` as the entry point.
+**Verified:**
+- `migration.py test` → 47 tests OK (Python 3.14.10; also Python 3.10 via `uv python find 3.10`).
+- `migration.py validate --online` → six Codex roles resolved via `codex app-server model/list` (`gpt-6.2-sol`).
+- `migration.py eval --offline` → 10/10 cases accept the reference and reject the regression.
+- `evals/runner/pilot.py --browser ~/.cache/ms-playwright/chromium-1248/chrome-linux64/chrome` → exit 0;
+  5 API + 5 browser cases (`evals/results/pilot-2026-11-28.json`).
+**Found:**
+- All 19 skills are ~100-word stubs and the 11 workflows ~50 words; the docs listed them by count only (R-01, R-02).
+- playwright-core 1.65.1 expects `chromium_headless_shell-1255`, which is not downloaded on this host; pass
+  `--browser` with the cached `chromium-1248` build.
+- Codex's weekly window: 18% used, resets 2026-12-04 ~23:43 (from `~/.codex/sessions`).
+**Left half-done:** nothing uncommitted.
+**Next agent should:** R-01, then R-02, R-03, R-04, R-05.

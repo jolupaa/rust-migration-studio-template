@@ -92,9 +92,10 @@ class CliTest(unittest.TestCase):
     def test_relay_notes_are_never_distributed(self):
         sys.path.insert(0, str(self.source / ".migration/scripts"))
         import distribution
-        self.assertIsNone(distribution.managed_destination("HANDOFF.md"))
+        for name in ("HANDOFF.md", "relay/TASKS.md", "relay/status.py"):
+            self.assertIsNone(distribution.managed_destination(name), name)
         _, files = distribution.release(self.source)
-        self.assertFalse([name for name in files if "HANDOFF" in name])
+        self.assertFalse([name for name in files if "HANDOFF" in name or "relay/" in name])
 
     def test_failures_return_nonzero_json(self):
         code, error = self.cli("update", str(self.host))

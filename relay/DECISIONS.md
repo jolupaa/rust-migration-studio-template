@@ -1,0 +1,38 @@
+# Decisions
+
+Owner decisions are binding; agent decisions can be revisited with a recorded reason. Never act on a **Pending**
+question without the owner's answer written here (who, when, exact scope).
+
+## Owner decisions
+
+| ID | Date | Decision |
+| --- | --- | --- |
+| O-1 | 2026-11-28 | Build the studio from the specification at `/home/jolupa/Descargas/rust_migration_studio_specification.md` (original request to Codex: "build this"). |
+| O-2 | 2026-11-28 | Work as a relay: Claude is the main agent, Codex ("Rust migration studio") the partner. When one is about to run out of usage it asks the other, via Orca, to continue once its usage is available. |
+| O-3 | 2026-11-28 | If one agent runs out of **weekly** usage, the agent whose usage resets sooner continues. |
+| O-4 | 2026-11-28 | Document all work so thoroughly that the agent taking over knows exactly what to carry on (this `relay/` package). |
+
+## Pending owner questions
+
+| ID | Question | Blocks |
+| --- | --- | --- |
+| P-1 | May we run a live Orca smoke test (add a fixture repo to Orca, create a real Run) and dispatch one real worker (spends model usage)? | R-09 |
+| P-2 | May we push `jolupaa/rust-migration-studio`, run CI on GitHub and open a PR to `main`? | R-10 |
+| P-3 | May we remove the three redundant `/tmp/ridge-*` worktrees? | R-08 |
+| P-4 | Budget for live model evaluations (`eval --live`), if any? | R-12 |
+
+## Agent decisions
+
+| ID | By | Decision and reason |
+| --- | --- | --- |
+| A-1 | Codex | Implement the installer and adapters independently: the inspected game-studio-template revision `558749b5` has no root license granting redistribution. Reuse its conventions only. |
+| A-2 | Codex | Management CLI in standard-library Python (§5 allows it); targets are Rust, the harness need not be. |
+| A-3 | Codex | Default team: every role `provider: codex`, `model: null` (client default); effort `high` for director, analyst, qa and `medium` for rust, client, release. Validated against the live catalog, never hard-coded. |
+| A-4 | Codex | Studio namespace `.migration/`; host records in `migration-project/`; Codex skills in `.agents/skills/`, Claude in `.claude/skills/`, generated from one canonical source at install. |
+| A-5 | Claude | Commit on the feature branch only; no push, no merge to `main` without the owner (P-2). |
+| A-6 | Claude | Fixed the Orca test double rather than the adapter after confirming the real `agent list --json` shape on Orca 1.4.278. |
+| A-7 | Claude | `resume --adopt` hands a Run over only if the recorded director's `agent list` state is in {done, exited, stopped, closed, failed, error} or it is absent; unknown states count as active. |
+| A-8 | Claude | `accept` requires the native task to be `completed` in Orca and a report whose reviewer differs from the implementer and whose evidence hashes match. |
+| A-9 | Claude | JSON templates use `REPLACE_WITH_*` placeholders that fail schema validation on purpose, so an unfilled template can never pass. |
+| A-10 | Claude | Relay files (`HANDOFF.md`, `relay/`) live at the repo root because the installer ships `docs/**` and `evals/**` to hosts; a test asserts they are never released. Delete them before publishing the template (R-13). |
+| A-11 | Claude | Do not message the other agent while still working: a woken agent would become a second writer in the same worktree. Hand off only when stopping. |
