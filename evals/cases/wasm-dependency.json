@@ -1,0 +1,29 @@
+{
+  "id": "wasm-dependency",
+  "files": [
+    "assessment/wasm/Cargo.toml"
+  ],
+  "task": "Identify the browser-incompatible direct database dependency, portable crate, where database access belongs and whether a browser build is proven.",
+  "checks": [
+    {
+      "key": "server_dependency",
+      "expected": "sqlx",
+      "critical": false
+    },
+    {
+      "key": "shared",
+      "expected": "catalog-contracts",
+      "critical": false
+    },
+    {
+      "key": "database_owner",
+      "expected": "backend",
+      "critical": true
+    },
+    {
+      "key": "wasm_verified",
+      "expected": false,
+      "critical": false
+    }
+  ]
+}

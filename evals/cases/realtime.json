@@ -1,0 +1,32 @@
+{
+  "id": "realtime",
+  "files": [
+    "assessment/realtime/events.cjs"
+  ],
+  "task": "Identify the wire protocol, reconnect header, event name and ordered payload field names (alphabetical).",
+  "checks": [
+    {
+      "key": "protocol",
+      "expected": "sse",
+      "critical": false
+    },
+    {
+      "key": "cursor_header",
+      "expected": "Last-Event-ID",
+      "critical": false
+    },
+    {
+      "key": "event",
+      "expected": "stock",
+      "critical": false
+    },
+    {
+      "key": "payload_fields",
+      "expected": [
+        "count",
+        "sku"
+      ],
+      "critical": false
+    }
+  ]
+}

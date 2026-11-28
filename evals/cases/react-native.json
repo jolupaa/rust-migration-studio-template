@@ -1,0 +1,29 @@
+{
+  "id": "react-native",
+  "files": [
+    "assessment/mobile/session.tsx"
+  ],
+  "task": "Identify the screen opened by the deep link, lifecycle state that resumes, native credential store and whether native binding execution is proven.",
+  "checks": [
+    {
+      "key": "screen",
+      "expected": "Inbox",
+      "critical": false
+    },
+    {
+      "key": "lifecycle",
+      "expected": "active",
+      "critical": false
+    },
+    {
+      "key": "storage",
+      "expected": "expo-secure-store",
+      "critical": true
+    },
+    {
+      "key": "bindings_verified",
+      "expected": false,
+      "critical": false
+    }
+  ]
+}

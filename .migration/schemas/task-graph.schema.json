@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "task-graph",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": 1,
+      "type": "integer"
+    },
+    "tasks": {
+      "type": "array",
+      "items": {
+        "$ref": "task-contract.schema.json"
+      }
+    }
+  },
+  "required": [
+    "schema_version",
+    "tasks"
+  ]
+}

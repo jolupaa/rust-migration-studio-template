@@ -1,0 +1,3 @@
+# Verification tools
+
+Run doctor for capability observations. Select actual checks in the approved task contract. A binary on PATH establishes availability only. Backend verification uses the scoped Cargo, database and HTTP checks. Web verification includes a separately built WASM or SSR configuration and an executed browser journey. Native verification requires the generated bindings, a real platform build and simulator or device calls. Keep least-privilege credentials local. Optional tools (audit, deny, nextest, Maestro, k6, Docker or Testcontainers) become required only for the scopes that depend on them.

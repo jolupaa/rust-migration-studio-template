@@ -1,0 +1,5 @@
+{
+  "scripts": {"setup": "python .migration/scripts/migration.py validate"},
+  "setupAgentStartupPolicy": "wait-for-setup",
+  "defaultTabs": [{"title": "Migration Studio"}]
+}

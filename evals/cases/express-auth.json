@@ -1,0 +1,29 @@
+{
+  "id": "express-auth",
+  "files": [
+    "assessment/auth/routes.cjs"
+  ],
+  "task": "Specify the invalid-login code, access lifetime in seconds, refresh semantics and the status for authenticated non-admins.",
+  "checks": [
+    {
+      "key": "invalid_login",
+      "expected": "invalid_credentials",
+      "critical": false
+    },
+    {
+      "key": "seconds",
+      "expected": 600,
+      "critical": false
+    },
+    {
+      "key": "refresh_reusable",
+      "expected": false,
+      "critical": true
+    },
+    {
+      "key": "non_admin",
+      "expected": 403,
+      "critical": true
+    }
+  ]
+}

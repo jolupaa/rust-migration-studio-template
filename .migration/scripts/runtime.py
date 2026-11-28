@@ -1,0 +1,492 @@
+"""Bridge versioned migration contracts to Orca's native Run, Task and Dispatch APIs."""
+import contextlib
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import stat
+import subprocess
+import sys
+import tempfile
+
+from capabilities import SCOPES, catalog, doctor, orca_program, run
+
+ROLES = {"director","analyst","rust","client","qa","release"}
+STATE = ".migration/state/runtime.json"
+TOKEN = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}\Z")
+
+
+def safe(root, relative):
+    """Refuse aliases and special files throughout paths read by the adapter."""
+    parts = str(relative).split("/")
+    if (any(p in ("", ".", "..") for p in parts) or "\\" in str(relative)
+            or ":" in str(relative) or str(relative).startswith("/")):
+        raise ValueError(f"Expected repository-relative path: {relative}")
+    path = root
+    for index, part in enumerate(parts):
+        path = path / part
+        if path.is_symlink():
+            raise ValueError(f"Refusing symlink in {relative}")
+        try:
+            mode = path.stat().st_mode
+        except FileNotFoundError:
+            continue
+        if not (stat.S_ISDIR(mode) or index == len(parts)-1 and stat.S_ISREG(mode)):
+            raise ValueError(f"Unexpected file type at {relative}")
+    return path
+
+
+def read(root, relative):
+    return json.loads(safe(root,relative).read_text(encoding="utf-8"))
+
+
+def encoded(value):
+    return json.dumps(value, sort_keys=True, ensure_ascii=True, separators=(",",":")).encode()
+
+
+def digest(value):
+    return hashlib.sha256(encoded(value)).hexdigest()
+
+
+def put(root, relative, data):
+    target = safe(root,relative)
+    target.parent.mkdir(parents=True,exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=target.parent,delete=False) as stream:
+        tmp = Path(stream.name)
+        try:
+            stream.write(data)
+            stream.flush()
+            os.fsync(stream.fileno())
+        except BaseException:
+            tmp.unlink(missing_ok=True)
+            raise
+    try:
+        os.replace(tmp,target)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def config(root, name):
+    base = read(root,f".migration/{name}.yaml")
+    relative = f".migration/local/{name}.json"
+    if safe(root,relative).exists():
+        def merge(target, override):
+            if not isinstance(override,dict) or set(override) - set(target):
+                raise ValueError(f"Unknown keys or invalid object in {relative}")
+            for key,value in override.items():
+                if isinstance(target[key],dict):
+                    merge(target[key],value)
+                else:
+                    target[key] = value
+        merge(base,read(root,relative))
+    return base
+
+
+def resolve(role, capabilities):
+    model = role["model"] if role["model"] is not None else capabilities["default"]
+    if model not in capabilities["models"]:
+        raise ValueError(f"Model {model!r} unavailable in selected client's catalog.")
+    effort = role["effort"]
+    if effort is not None and effort not in capabilities["models"][model]:
+        raise ValueError(f"Effort {effort!r} unavailable for {model}.")
+    return model,effort
+
+
+def validate(root,online=False):
+    roles = config(root,"team")
+    settings = config(root,"settings")
+    if set(roles) != ROLES:
+        raise ValueError("team.yaml must define the six studio roles.")
+    if (set(settings) != {"schema_version","max_workers","source_profile","target_profile"} or
+            settings["schema_version"] != 1 or type(settings["max_workers"]) != int or
+            not 1 <= settings["max_workers"] <= 32):
+        raise ValueError("Invalid settings. max_workers must be between 1 and 32.")
+    for profile in ("source_profile","target_profile"):
+        if not isinstance(settings[profile],str) or not TOKEN.fullmatch(settings[profile]):
+            raise ValueError(f"Invalid {profile}.")
+    available = {}
+    installed = None
+    if online:
+        installed = {agent["id"] for agent in orca(root,"agent","installed")["agents"]}
+    for name,role in roles.items():
+        if (not isinstance(role,dict) or set(role) != {"provider","model","effort"} or
+                role["provider"] not in ("claude","codex") or
+                any(x is not None and (not isinstance(x,str) or not TOKEN.fullmatch(x))
+                    for x in (role["model"],role["effort"]))):
+            raise ValueError(f"Invalid provider, model or effort for {name}.")
+        if online:
+            provider = role["provider"]
+            if provider not in installed:
+                raise ValueError(f"Orca cannot launch {provider} on this host.")
+            if provider not in available:
+                available[provider] = catalog(provider)
+            role["model"],role["effort"] = resolve(role,available[provider])
+    return {"roles":roles,"settings":settings,"online":online,
+            "catalog_sources":{key:value["source"] for key,value in available.items()}}
+
+
+def orca(root,group,verb,*args):
+    command = [orca_program(),group,verb,*args,"--environment","local","--json"]
+    if group == "orchestration":
+        command.append("--full")
+    result = run(command,cwd=root,timeout=180 if verb in {"worker-start","launch"} else 25)
+    try:
+        envelope = json.loads(result.stdout)
+    except ValueError as error:
+        raise ValueError(f"Orca {verb} produced no valid receipt (exit {result.returncode}).") from error
+    if result.returncode or not envelope.get("ok"):
+        failure = envelope.get("error") or {}
+        code = failure.get("code","failed") if isinstance(failure,dict) else "failed"
+        request = failure.get("requestId") if isinstance(failure,dict) else None
+        raise ValueError(f"Orca {verb} failed ({code}, request {request or envelope.get('id','unknown')}). "
+                         "Inspect the local Orca receipt before retrying a mutation.")
+    return envelope["result"]
+
+
+def git(root,*args):
+    result = run(["git","-C",str(root),*args],cwd=root)
+    if result.returncode:
+        raise ValueError(f"Git {args[0]} failed. A committed host repository is required.")
+    return result.stdout.strip()
+
+
+def actor():
+    return os.getenv("ORCA_AGENT_SESSION_ID") or os.getenv("ORCA_TERMINAL_HANDLE")
+
+
+def contracts(root):
+    from records import load_tasks
+    return load_tasks(root)
+
+
+def integrated(root):
+    from records import integrated_commit
+    return integrated_commit(root)
+
+
+@contextlib.contextmanager
+def locked(root):
+    lockfile = safe(root,".migration/state/director.lock")
+    if git(root,"rev-parse","--show-toplevel") != str(root):
+        raise ValueError("Run the studio in the root of its installed host.")
+    ignored = subprocess.run(["git","-C",str(root),"check-ignore","--quiet",STATE],capture_output=True)
+    if ignored.returncode:
+        raise ValueError("Git must ignore .migration/state/ before starting Orca.")
+    lockfile.parent.mkdir(parents=True,exist_ok=True)
+    with lockfile.open("a+b") as stream:
+        if os.name == "nt":
+            import msvcrt
+            stream.seek(0)
+            msvcrt.locking(stream.fileno(),msvcrt.LK_NBLCK,1)
+        else:
+            import fcntl
+            fcntl.flock(stream,fcntl.LOCK_EX)
+        yield
+
+
+def state_for(root):
+    if safe(root,STATE).exists():
+        state = read(root,STATE)
+        if state.get("schema_version") != 1:
+            raise ValueError("Unsupported runtime journal.")
+        return state
+    return {"schema_version":1,"run_id":None,"director":None,"pending":None,"accepted":{}}
+
+
+def save(root,state):
+    put(root,STATE,json.dumps(state,indent=2,sort_keys=True).encode()+b"\n")
+
+
+def workspace(root):
+    worktree = orca(root,"worktree","current")["worktree"]
+    if Path(worktree["path"]).resolve() != root or worktree.get("hostId","local") != "local":
+        raise ValueError("Select the installed project's local Orca workspace.")
+    return worktree
+
+
+def marker(root):
+    common = git(root,"rev-parse","--path-format=absolute","--git-common-dir")
+    return "Migration Studio " + hashlib.sha256(os.fsencode(common)).hexdigest()[:20]
+
+
+def pages(root,verb,key,*args):
+    result = []
+    cursors = set()
+    extra = []
+    while True:
+        page = orca(root,"orchestration",verb,*args,"--limit","100",*extra)
+        result.extend(page[key])
+        pagination = page.get("page",page)
+        cursor = pagination.get("nextCursor")
+        if not cursor:
+            if pagination.get("hasMore"):
+                raise ValueError(f"Incomplete Orca {verb} response.")
+            return result
+        if cursor in cursors:
+            raise ValueError(f"Repeated cursor in Orca {verb}.")
+        cursors.add(cursor)
+        extra = ["--cursor",cursor]
+
+
+def live(root,run_id):
+    tasks = orca(root,"orchestration","task-list","--run",run_id)["tasks"]
+    workers = pages(root,"worker-list","workers","--run",run_id)
+    return tasks,workers
+
+
+def begin(root,state,kind,key):
+    pending = state.get("pending")
+    if pending:
+        raise ValueError(f"Unconfirmed {pending['kind']} receipt for {pending['key']}. Reconcile using resume.")
+    state["pending"] = {"kind":kind,"key":key}
+    save(root,state)
+
+
+def settled(root,state):
+    state["pending"] = None
+    save(root,state)
+
+
+def role_args(role):
+    args = ["--agent",role["provider"]]
+    for key in ("model","effort"):
+        if role[key]:
+            args.extend(["--"+key,role[key]])
+    return args
+
+
+def session_provider(root,worktree):
+    session = os.getenv("ORCA_AGENT_SESSION_ID")
+    if session:
+        listing = orca(root,"agent","list")
+        for entry in listing["agents"]:
+            if entry["orcaSessionId"] == session and entry.get("worktreeId") == worktree["id"]:
+                return entry["agent"]
+        raise ValueError("The current Orca agent could not be confirmed in this workspace.")
+    return None
+
+
+def bind(root,state,worktree,role):
+    owner = actor()
+    if not owner:
+        raise ValueError("Open the director in Orca to bind its Run.")
+    if state.get("director") and state["director"] != owner:
+        raise ValueError("This Run already belongs to another director session. Resume from that session.")
+    if state.get("worktree_id") and state["worktree_id"] != worktree["id"]:
+        raise ValueError("Runtime journal belongs to a different Orca worktree.")
+    provider = session_provider(root,worktree)
+    if provider and provider != role["provider"]:
+        raise ValueError(f"Current director uses {provider}, configuration selects {role['provider']}.")
+    state.update(director=owner,worktree_id=worktree["id"])
+    tag = marker(root)
+    if not state["run_id"]:
+        found = [row for row in pages(root,"run-list","runs") if row["objective"] == tag]
+        if len(found)>1:
+            raise ValueError("Multiple migration Runs share the project identity. Inspect Orca.")
+        if found:
+            state["run_id"] = found[0]["id"]
+            if state["pending"] and state["pending"]["kind"] == "run":
+                settled(root,state)
+        else:
+            begin(root,state,"run",tag)
+            receipt = orca(root,"orchestration","run-create","--objective",tag)
+            state["run_id"] = receipt["run"]["id"]
+            settled(root,state)
+    remote = orca(root,"orchestration","run-show","--id",state["run_id"])["run"]
+    if remote["objective"] != tag:
+        raise ValueError("Recorded Run identity differs from the current Git project.")
+    current = orca(root,"orchestration","run-current").get("runId")
+    if current != state["run_id"]:
+        if current:
+            raise ValueError("This session already coordinates a different Run.")
+        orca(root,"orchestration","run-use","--id",state["run_id"])
+    save(root,state)
+    return state["run_id"]
+
+
+def brief(root):
+    path = safe(root,"migration-project/brief.md")
+    return path.read_text(encoding="utf-8") if path.exists() else None
+
+
+def start_here(root):
+    role = validate(root,online=True)["roles"]["director"]
+    with locked(root):
+        state = state_for(root)
+        tree = workspace(root)
+        pending = state.get("pending") or {}
+        if pending.get("kind") == "director":
+            if state.get("launch_confirmed") is not True:
+                raise ValueError("Unconfirmed director launch. Inspect the original receipt before recovery.")
+            settled(root,state)
+        return {"run_id":bind(root,state,tree,role),"brief":brief(root),"director":actor()}
+
+
+def start(args,root):
+    if args.here or actor() and os.getenv("ORCA_AGENT_SESSION_ID"):
+        return start_here(root)
+    role = validate(root,online=True)["roles"]["director"]
+    with locked(root):
+        tree = workspace(root)
+        state = state_for(root)
+        if state.get("run_id") or state.get("launch_confirmed"):
+            return {"run_id":state["run_id"],"director":state.get("director"),
+                    "launch":state.get("launch_handle"),"brief":brief(root),"action":"Resume in the original Orca director."}
+        begin(root,state,"director",tree["id"])
+        prompt = ("Act as Migration Director. Read AGENTS.md and .migration/agents/director.md. "
+                  "Run python .migration/scripts/migration.py start --here to bind the existing Run, "
+                  "then review the owner's migration-project/brief.md. Follow .migration/protocols/orchestration.md.")
+        receipt = orca(root,"agent","launch","--worktree","id:"+tree["id"],*role_args(role),"--prompt",prompt)
+        launch = receipt.get("launch",receipt)
+        outcome = launch.get("outcome",{})
+        if outcome.get("kind") not in {"structured","terminal"} or not outcome.get("handle"):
+            raise ValueError("Director launch returned an uncertain receipt. Inspect the workspace.")
+        state.update(launch_confirmed=True,launch_handle=outcome["handle"],worktree_id=tree["id"])
+        save(root,state)
+        return {"director":outcome["handle"],"brief":brief(root),"outcome":outcome["kind"]}
+
+
+def spec(contract):
+    return ("Migration Studio task. Follow AGENTS.md, .migration/agents/" +contract["role"]+
+            ".md and the studio protocols. Use only the assigned paths. Read the approved references at "
+            "the stated commits. Return your SHA, paths, commands, exit codes, evidence and blockers via "
+            "Orca worker_done. Only the director dispatches or integrates.\n\n"+encoded(contract).decode())
+
+
+def task_map(tasks):
+    return {row["id"]:row for row in tasks}
+
+
+def worker_active(worker):
+    # A failed or lost worker can still own a live process and its assigned paths.
+    return (worker.get("dispatchStatus") not in {"completed","failed","stopped","cancelled","abandoned"}
+            or worker.get("terminalState") in {"active","release_unknown","release_pending"}
+            or worker.get("workerState") in {"lost","unverifiable","unknown"}
+            or worker.get("projection",{}).get("liveness",{}).get("verdict") == "unverifiable")
+
+
+def reconcile(root,state,tasks,workers):
+    pending = state.get("pending")
+    if not pending:
+        return
+    kind,key = pending["kind"],pending["key"]
+    if kind=="task" and any(row["task_title"]==key and digest(row["spec"])==pending.get("spec") for row in tasks):
+        settled(root,state)
+    elif kind=="worker" and any(row["taskId"]==key for row in workers):
+        settled(root,state)
+
+
+def inventory(root,state):
+    tasks,workers = live(root,state["run_id"])
+    reconcile(root,state,tasks,workers)
+    return tasks,workers
+
+
+def graph(root,state):
+    plan = contracts(root)
+    known = {}
+    remote,workers = inventory(root,state)
+    pending = list(plan)
+    while pending:
+        before = len(pending)
+        for contract in pending[:]:
+            key = contract["id"]
+            if not all(d in known for d in contract["dependencies"]):
+                continue
+            text = spec(contract)
+            rows = [r for r in remote if r.get("task_title")==key]
+            if len(rows)>1:
+                raise ValueError(f"Duplicate native tasks for {key}.")
+            if rows:
+                row = rows[0]
+                if row["spec"] != text or set(row.get("deps") or []) != {known[d]["id"] for d in contract["dependencies"]}:
+                    raise ValueError(f"{key} changed after registration. Issue a new task contract ID.")
+            else:
+                begin(root,state,"task",key)
+                state["pending"]["spec"] = digest(text)
+                save(root,state)
+                path = ".migration/state/contracts/"+key+".txt"
+                put(root,path,text.encode())
+                receipt = orca(root,"orchestration","task-create","--run",state["run_id"],
+                               "--task-title",key,"--spec-file",str(safe(root,path)),
+                               "--deps",json.dumps([known[d]["id"] for d in contract["dependencies"]]))
+                row = receipt["task"]
+                settled(root,state)
+            known[key] = row
+            pending.remove(contract)
+        if len(pending)==before:
+            raise ValueError("Task graph contains cycles or unresolved prerequisites.")
+    return plan,known,workers
+
+
+def overlaps(left,right):
+    def parts(path):
+        return tuple(path.removesuffix("/**").split("/"))
+    for a in map(parts,left):
+        for b in map(parts,right):
+            if a[:len(b)] == b or b[:len(a)] == a:
+                return True
+    return False
+
+
+def acceptance(root,contract,path):
+    report = read(root,path)
+    if (report.get("task_id") != contract["id"] or report.get("source_commit") != contract["source_commit"]
+            or report.get("integrated_commit") != integrated(root) or report.get("result") != "accepted"
+            or not report.get("reviewer") or not report.get("implementer")
+            or report["reviewer"] == report["implementer"] or not report.get("checks")):
+        raise ValueError(f"Invalid or stale independent acceptance for {contract['id']}.")
+    for check in report["checks"]:
+        artifact = check.get("artifact","")
+        if (not artifact.startswith("migration-project/") or type(check.get("exit_code"))!=int
+                or check["exit_code"] != 0 or
+                hashlib.sha256(safe(root,artifact).read_bytes()).hexdigest() != check.get("sha256")):
+            raise ValueError("Acceptance evidence is missing, changed or failed.")
+    return digest(report)
+
+
+def dispatch_task(root,key):
+    configuration = validate(root,online=True)
+    with locked(root):
+        state = state_for(root)
+        bind(root,state,workspace(root),configuration["roles"]["director"])
+        plan,known,workers = graph(root,state)
+        by_id = task_map(plan)
+        if key not in known:
+            raise ValueError(f"Unknown task {key}.")
+        contract,row = by_id[key],known[key]
+        if contract["base_commit"] != git(root,"rev-parse","HEAD"):
+            raise ValueError("Task base SHA differs from the current integration HEAD.")
+        if contract["approval_required"]:
+            raise ValueError("Task requires owner authorization. Record its decision and issue a scoped successor contract.")
+        if any(worker["taskId"] == row["id"] for worker in workers):
+            raise ValueError("A Dispatch attempt already exists. Inspect its receipt before any retry.")
+        for dep in contract["dependencies"]:
+            prior = state["accepted"].get(dep)
+            if known[dep]["status"] != "completed" or not prior or acceptance(root,by_id[dep],prior["path"]) != prior["digest"]:
+                raise ValueError(f"Unaccepted or incomplete prerequisite {dep}.")
+        if row["status"] != "ready":
+            raise ValueError(f"Native task is {row['status']}; it must be ready.")
+        active = [w for w in workers if worker_active(w)]
+        if len(active) >= configuration["settings"]["max_workers"]:
+            raise ValueError("Configured worker limit reached.")
+        native_scopes = {known[c["id"]]["id"]:c["authorized_paths"] for c in plan}
+        for worker in active:
+            paths = native_scopes.get(worker["taskId"])
+            if paths is None:
+                raise ValueError("Active unmanaged worker has unknown scope.")
+            if overlaps(contract["authorized_paths"],paths):
+                raise ValueError("Authorized paths overlap an active worker.")
+        for path in contract["authorized_paths"] + contract["read_only_references"]:
+            safe(root,path.removesuffix("/**"))
+        role = configuration["roles"][contract["role"]]
+        begin(root,state,"worker",row["id"])
+        receipt = orca(root,"orchestration","worker-start","--run",state["run_id"],"--task",row["id"],
+                       "--worktree","new-child","--base-branch",contract["base_commit"],"--name","mig-"+row["id"],
+                       "--setup","skip",*role_args(role))
+        dispatch = receipt.get("dispatchId") or receipt.get("dispatch",{}).get("id")
+        if not dispatch:
+            raise ValueError("Worker receipt missing Dispatch ID. Resume to reconcile it.")
+        settled(root,state)
+        return {"run_id":state["run_id"],"task_id":row["id"],"dispatch_id":dispatch,"role":contract["role"]}

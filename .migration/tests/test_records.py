@@ -1,0 +1,223 @@
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import records
+
+
+class RecordsTest(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.git("init", "-q")
+        self.git("config", "user.name", "QA")
+        self.git("config", "user.email", "qa@example.invalid")
+        (self.root / "server.cjs").write_text('app.get("/api/items", listItems);\n')
+        (self.root / "package.json").write_text('{"dependencies":{"express":"4"}}')
+        (self.root / ".env").write_text("PRIVATE_SENTINEL=secret")
+        self.git("add", ".")
+        self.git("commit", "-qm", "legacy")
+        self.source = self.git("rev-parse", "HEAD")
+        for name, content in records.seed_files().items():
+            path = self.root / name
+            path.parent.mkdir(exist_ok=True, parents=True)
+            path.write_bytes(content)
+        self.project = self.root / "migration-project"
+
+    def git(self, *args):
+        return subprocess.check_output(["git", *args], cwd=self.root, text=True).strip()
+
+    def cli(self, *args):
+        parser = argparse.ArgumentParser()
+        records.register(parser.add_subparsers(required=True))
+        opts = parser.parse_args(args)
+        return opts.func(opts, self.root)
+
+    def read(self, path):
+        return json.loads((self.project / path).read_bytes())
+
+    def save(self, path, obj):
+        out = self.project / path
+        out.parent.mkdir(exist_ok=True, parents=True)
+        out.write_text(json.dumps(obj))
+
+    def setup_plan(self):
+        self.cli("discover")
+        self.cli("baseline")
+        self.cli("plan")
+        return self.read("parity-matrix.json")["entries"][0]
+
+    def test_discovery_uses_committed_source_and_seeds_are_idempotent(self):
+        (self.root / "server.cjs").write_text('app.get("/not-committed", bad);')
+        row = self.setup_plan()
+        self.assertEqual(row["platform"], "backend")
+        features = self.read("inventory/features.json")
+        self.assertEqual(features["source_commit"], self.source)
+        self.assertIn("/api/items", str(features))
+        self.assertNotIn("not-committed", str(features))
+        self.assertNotIn("PRIVATE_SENTINEL", str(features))
+        before = (self.project / "plan/tasks.json").read_bytes()
+        self.cli("plan")
+        self.assertEqual(before, (self.project / "plan/tasks.json").read_bytes())
+        self.assertTrue(records.load_tasks(self.root))
+
+    def test_refuses_missing_baseline_and_empty_release(self):
+        self.assertEqual(self.cli("status")["required"], 0)
+        with self.assertRaises(ValueError):
+            self.cli("release-gate")
+        with self.assertRaises(ValueError):
+            self.cli("plan")
+
+    def test_deleting_downgrading_or_duplicating_a_pair_is_rejected(self):
+        row = self.setup_plan()
+        for rows in [[], [dict(row, required=False)], [row, row], [dict(row, status="made_up")],
+                     [dict(row, status="not_applicable")], [dict(row, status="verified")]]:
+            with self.subTest(rows=rows):
+                self.save("parity-matrix.json", {"schema_version": 1, "entries": rows})
+                with self.assertRaises(ValueError):
+                    self.cli("status")
+
+    def test_task_graph_cycles_and_escape_paths_are_rejected(self):
+        self.setup_plan()
+        graph = self.read("plan/tasks.json")
+        first = graph["tasks"][0]
+        first["dependencies"] = [first["id"]]
+        self.save("plan/tasks.json", graph)
+        with self.assertRaises(ValueError):
+            records.load_tasks(self.root)
+        first["dependencies"] = []
+        first["authorized_paths"] = ["../escape"]
+        self.save("plan/tasks.json", graph)
+        with self.assertRaises(ValueError):
+            records.load_tasks(self.root)
+
+    def test_evidence_exit_failure_persists_and_blocks(self):
+        row = self.setup_plan()
+        args = ["evidence", row["feature_id"], row["platform"], "--test", "HTTP",
+                "--kind", "baseline", "--tool-version", "Python 3", "--"]
+        with self.assertRaises(ValueError):
+            self.cli(*args, sys.executable, "-c", "raise SystemExit(3)")
+        reports = list((self.project / "reports/evidence").rglob("*.json"))
+        self.assertEqual(len(reports), 1)
+        self.assertEqual(json.loads(reports[0].read_bytes())["exit_code"], 3)
+        with self.assertRaises(ValueError):
+            self.cli("release-gate")
+
+    def test_symlinked_records_rejected(self):
+        (self.project / "inventory/features.json").unlink()
+        (self.project / "inventory/features.json").symlink_to(self.root / "package.json")
+        with self.assertRaises(ValueError):
+            self.cli("discover")
+
+    def verified_fixture(self):
+        row = self.setup_plan()
+        ident, platform = row["feature_id"], row["platform"]
+        # A characterization command asserts a specific observable fixture value.
+        check = [sys.executable, "-c", 'from pathlib import Path; assert "/api/items" in Path("server.cjs").read_text()']
+        for kind in ("baseline", "target"):
+            if kind == "target":
+                (self.root / "client.rs").write_text('pub const PATH: &str = "/api/items";')
+                self.git("add", "client.rs")
+                self.git("commit", "-qm", "integrate")
+                check[-1] = 'from pathlib import Path; assert "/api/items" in Path("client.rs").read_text()'
+            receipt = self.cli("evidence", ident, platform, "--test", "CONTRACT", "--kind", kind,
+                               "--tool-version", sys.version.split()[0], "--", *check)
+            row["evidence"].append(receipt["receipt"])
+        sha = self.git("rev-parse", "HEAD")
+        row.update(tests=["CONTRACT"], target_commit=sha, status="verified", review="reports/review.json")
+        self.save("parity-matrix.json", {"schema_version": 1, "entries": [row]})
+        task = records.load_tasks(self.root)[0]["id"]
+        review = dict(schema_version=1, feature_id=ident, platform=platform, source_commit=self.source,
+                      target_commit=sha, task_id=task, decision="accepted", implementer="Rust worker",
+                      specification_reviewer="QA worker", code_reviewer="QA worker", findings=[],
+                      specification_sha256=hashlib.sha256((self.project / row["specification"]).read_bytes()).hexdigest(),
+                      evidence_sha256={k: hashlib.sha256((self.project / k).read_bytes()).hexdigest() for k in row["evidence"]})
+        self.save(row["review"], review)
+        return row, review
+
+    def test_current_evidence_requires_independence_and_rehearsal(self):
+        from record_gate import readiness_digest
+        row, review = self.verified_fixture()
+        self.assertEqual(self.cli("status")["progress"], "1/1")
+        with self.assertRaises(ValueError):
+            self.cli("release-gate")
+        self.save(row["review"], dict(review, code_reviewer="Rust worker"))
+        with self.assertRaises(ValueError):
+            self.cli("status")
+        self.save(row["review"], review)
+        ready = self.read("release/readiness.json")
+        ready.update(target_commit=row["target_commit"], owner_decision="decisions/release.json",
+                     rollback={"status": "rehearsed", "evidence": row["evidence"][1],
+                               "sha256": review["evidence_sha256"][row["evidence"][1]]},
+                     backup={"status": "not_applicable", "reason": "Read-only synthetic fixture"},
+                     discovery_reviewed=True, compatibility_reviewed=True)
+        self.save("release/readiness.json", ready)
+        self.save("decisions/release.json", dict(schema_version=1, kind="release-readiness", owner="Fixture owner",
+                  decision="approved", rationale="Synthetic rehearsal", residual_risk="OS tests outside this case",
+                  target_commit=row["target_commit"], readiness_sha256=readiness_digest(ready)))
+        with self.assertRaises(ValueError):
+            self.cli("release-gate")  # A feature check cannot double as rollback evidence.
+        ref = "reports/restore-drill.json"
+        self.save(ref, dict(schema_version=1, kind="rollback-rehearsal", target_commit=row["target_commit"],
+                            exit_code=0, argv=["restore-fixture"], tool_version="fixture-v1",
+                            observed="Synthetic legacy route restored and tested", reviewer="Operations reviewer"))
+        ready["rollback"].update(evidence=ref, sha256=hashlib.sha256((self.project/ref).read_bytes()).hexdigest())
+        self.save("release/readiness.json", ready)
+        self.save("decisions/release.json", dict(schema_version=1, kind="release-readiness", owner="Fixture owner",
+                  decision="approved", rationale="Synthetic rehearsal", residual_risk="OS tests outside this case",
+                  target_commit=row["target_commit"], readiness_sha256=readiness_digest(ready)))
+        self.assertTrue(self.cli("release-gate")["release_ready"])
+        self.git("add", "migration-project")
+        self.git("commit", "-qm", "retained reports")
+        self.assertTrue(self.cli("release-gate")["release_ready"])
+        ready["findings"] = [{"severity": "critical", "state": "open"}]
+        self.save("release/readiness.json", ready)
+        with self.assertRaises(ValueError):
+            self.cli("release-gate")
+
+    def test_changed_evidence_dirty_tree_stale_sha_and_security_separation(self):
+        row, review = self.verified_fixture()
+        name = row["evidence"][0]
+        receipt = self.read(name)
+        self.save(name, dict(receipt, tool_version="rewritten"))
+        with self.assertRaises(ValueError):
+            self.cli("status")
+        from record_io import packed
+        (self.project / name).write_bytes(packed(receipt))
+        index = self.read("inventory/features.json")
+        index["features"][0]["requires_security_review"] = True
+        self.save("inventory/features.json", index)
+        with self.assertRaises(ValueError):
+            self.cli("status")
+        self.save(row["review"], dict(review, security_reviewer="QA worker"))
+        with self.assertRaises(ValueError):
+            self.cli("status")
+        self.save(row["review"], dict(review, security_reviewer="Independent security"))
+        self.assertEqual(self.cli("status")["verified"], 1)
+        (self.root / "client.rs").write_text("new API")
+        with self.assertRaises(ValueError):
+            self.cli("status")
+        self.git("add", "client.rs")
+        self.git("commit", "-qm", "invalidate")
+        with self.assertRaises(ValueError):
+            self.cli("status")
+
+    def test_cannot_remove_discovered_rows_by_editing_all_records_together(self):
+        self.setup_plan()
+        index = self.read("inventory/features.json")
+        index["features"].clear()
+        self.save("inventory/features.json", index)
+        base = self.read("baseline.json")
+        base["required_pairs"].clear()
+        self.save("baseline.json", base)
+        self.save("parity-matrix.json", {"schema_version": 1, "entries": []})
+        self.save("plan/tasks.json", {"schema_version": 1, "tasks": []})
+        with self.assertRaises(ValueError):
+            self.cli("status")

@@ -1,0 +1,7 @@
+# External skills
+
+The version 1 lock lists two optional rewrite.rs skills for TypeScript porting and defining parity contracts. The selected files are Markdown plus the upstream BSD-3-Clause license. All selected bytes are SHA-256 locked to commit 3401e9684565e101c8da6c196f66c01160f77c9a. The setup command downloads them only on explicit application and verifies the full pack before writing either client copy. No third-party scripts or client metadata are installed. Other skills cross-referenced by upstream are optional reading. Studio scope, target-specific build commands, approvals and review gates take precedence.
+
+Use the Orca skills distributed with the installed CLI for runtime operations. The local binary prints its matching orchestration guide. The game's distribution code was inspected as a design reference and remains upstream.
+
+Other candidates remain optional pending a project-specific review. Superpowers offers development workflows, Google's migration skill focuses on port selection, SwiftUI and Android skills address native UI, and Anthropic offers browser testing. We inspected the Apache-2.0 skill-creator at e4bb5d960d87126ff3b3a8af1a104b7db67560ba. Its draft, matched evals, qualitative review and iteration cycle informs the evaluation guide. Its executable helpers are outside this distribution. Review provenance, license, dependencies, commands and conflicts before adding any candidate to the lock.

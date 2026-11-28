@@ -1,0 +1,32 @@
+{
+  "director": {
+    "provider": "codex",
+    "model": null,
+    "effort": "high"
+  },
+  "analyst": {
+    "provider": "codex",
+    "model": null,
+    "effort": "high"
+  },
+  "rust": {
+    "provider": "codex",
+    "model": null,
+    "effort": "medium"
+  },
+  "client": {
+    "provider": "codex",
+    "model": null,
+    "effort": "medium"
+  },
+  "qa": {
+    "provider": "codex",
+    "model": null,
+    "effort": "high"
+  },
+  "release": {
+    "provider": "codex",
+    "model": null,
+    "effort": "medium"
+  }
+}

@@ -1,0 +1,8 @@
+[package]
+name = "catalog-client"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+catalog-contracts = { path = "../contracts" }
+sqlx = { version = "0.8", features = ["postgres", "runtime-tokio"] }

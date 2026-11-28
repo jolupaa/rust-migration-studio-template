@@ -1,0 +1,255 @@
+"""Local check receipts, independent review records and fail-closed release accounting."""
+from datetime import datetime, timezone
+import hashlib
+import os
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+
+from record_schema import check
+from record_io import (V, commit, digest, doc, git, head, identifier, integrated_commit,
+                       object_list, read, relative, require, save, strings)
+
+STATUSES = {"not_started", "specified", "baseline_verified", "implemented", "blocked", "failed", "verified", "not_applicable"}
+BLOCKING = {"critical", "high"}
+
+
+def receipt_name(feature, platform, test, kind):
+    for value in (feature, platform, test):
+        identifier(value, "evidence ID")
+    require(kind in {"baseline", "target"}, "Unknown evidence kind")
+    return f"reports/evidence/{feature}/{platform}/{kind}-{test}.json"
+
+
+def clean_at(root, ref):
+    paths = (".", ":(exclude)migration-project")
+    changed = git(root, "diff", "--name-only", "-z", ref, "--", *paths)
+    unknown = git(root, "ls-files", "--others", "--exclude-standard", "-z", "--", *paths)
+    require(not changed and not unknown, f"Application files differ from {ref}. Commit or isolate the tested tree.")
+
+
+def scoped_index(root):
+    data = read(root, "inventory/features.json")
+    items = {}
+    for f in object_list(data, "features"):
+        ident = identifier(f.get("feature_id"), "feature ID")
+        require(ident not in items, f"Duplicate feature {ident}")
+        platforms = strings(f, "platforms")
+        require(len(set(platforms)) == len(platforms), f"Duplicate platforms in {ident}")
+        for p in platforms:
+            identifier(p, "platform")
+        require(doc(root, f.get("specification")).is_file(), f"Missing specification for {ident}")
+        relative(f.get("source_path"))
+        items[ident] = f
+    return data, items
+
+
+def capture(args, root):
+    source = read(root, "baseline.json").get("source_commit")
+    require(source, "Freeze the baseline before collecting evidence")
+    commit(root, source)
+    index, features = scoped_index(root)
+    require(args.feature in features and args.platform in features[args.feature]["platforms"], "Unknown feature/platform")
+    name = receipt_name(args.feature, args.platform, args.test, args.kind)
+    sha = source if args.kind == "baseline" else integrated_commit(root)
+    clean_at(root, sha)
+    argv = args.argv
+    require(argv and all(isinstance(v, str) and v for v in argv), "Supply the explicit test command after --")
+    require(args.tool_version.strip() and 0 < args.timeout <= 3600, "Supply a tool version and a timeout of 1 to 3600 seconds")
+    output_hash = hashlib.sha256()
+    with tempfile.TemporaryFile() as log:
+        try:
+            result = subprocess.run(argv, cwd=root, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
+                                    timeout=args.timeout)
+            code = result.returncode
+        except subprocess.TimeoutExpired:
+            code = 124
+        except OSError:
+            code = 127
+        length = log.tell()
+        log.seek(0)
+        for chunk in iter(lambda: log.read(65536), b""):
+            output_hash.update(chunk)
+    receipt = {"schema_version": V, "feature_id": args.feature, "platform": args.platform, "kind": args.kind,
+               "test_id": args.test, "source_commit": source, "tested_commit": sha, "argv": argv,
+               "tool_version": args.tool_version, "exit_code": code, "output_sha256": output_hash.hexdigest(),
+               "output_bytes": length, "timestamp": datetime.now(timezone.utc).isoformat(),
+               "retention": "Sanitized receipt retained with project records. Raw command output discarded."}
+    try:
+        clean_at(root, sha)
+    except ValueError:
+        receipt["invalidated"] = "Application changed during the command"
+        save(root, name, receipt)
+        raise
+    save(root, name, receipt)
+    require(code == 0, f"Check exited {code}. Failure recorded in {name}")
+    return {"receipt": name, "sha256": digest(doc(root, name)), "exit_code": code, "tested_commit": sha}
+
+
+def decision(root, ref, kind, row=None, integrated=None):
+    require(isinstance(ref, str) and ref.startswith("decisions/"), "A recorded owner decision is required")
+    d = read(root, ref)
+    require(d.get("decision") == "approved" and d.get("kind") == kind and
+            all(isinstance(d.get(k), str) and d[k].strip() for k in ("owner", "rationale", "residual_risk")),
+            f"Incomplete owner approval in {ref}")
+    if row:
+        for k in ("source_commit", "feature_id", "platform"):
+            require(d.get(k) == row[k], f"Decision {ref} does not cover {k}")
+    if integrated is not None:
+        require(d.get("target_commit") == integrated, f"Stale decision {ref}")
+    return d
+
+
+def findings(report):
+    for finding in object_list(report, "findings"):
+        require(finding.get("severity") in {"critical", "high", "medium", "low", "info"} and
+                finding.get("state") in {"open", "resolved"}, "Unknown finding classification")
+        require(finding["severity"] not in BLOCKING or finding["state"] == "resolved",
+                "Outstanding critical/high finding")
+
+
+def checked_receipts(root, row, kind, tested):
+    result = {}
+    tests = strings(row, "tests")
+    require(len(set(tests)) == len(tests), "Duplicate test IDs")
+    for test in tests:
+        name = receipt_name(row["feature_id"], row["platform"], test, kind)
+        require(name in row["evidence"], f"Missing evidence reference {name}")
+        receipt = read(root, name)
+        check("evidence", receipt)
+        for key in ("feature_id", "platform", "source_commit"):
+            require(receipt.get(key) == row[key], f"Mismatched {key} in {name}")
+        require(receipt.get("kind") == kind and receipt.get("test_id") == test and
+                receipt.get("tested_commit") == tested, f"Stale or unrelated receipt {name}")
+        require(type(receipt.get("exit_code")) is int and receipt["exit_code"] == 0 and
+                "invalidated" not in receipt, f"Failing check in {name}")
+        strings(receipt, "argv")
+        require(receipt.get("tool_version") and receipt.get("retention") and
+                re.fullmatch(r"[0-9a-f]{64}", str(receipt.get("output_sha256"))), f"Incomplete receipt {name}")
+        result[name] = digest(doc(root, name))
+    return result
+
+
+def review(root, row, feature, sha, tasks):
+    require(row.get("target_commit") == sha, f"Stale target commit for {row['feature_id']}")
+    clean_at(root, sha)
+    evidence = checked_receipts(root, row, "baseline", row["source_commit"])
+    evidence.update(checked_receipts(root, row, "target", sha))
+    require(set(row["evidence"]) == set(evidence), "Evidence must match the applicable test list")
+    ref = row.get("review")
+    require(isinstance(ref, str) and ref.startswith("reports/"), "Missing independent review")
+    report = read(root, ref)
+    check("review", report)
+    for key in ("feature_id", "platform", "source_commit", "target_commit"):
+        require(report.get(key) == row[key], f"Review {ref} does not match {key}")
+    task = tasks.get(report.get("task_id"))
+    require(task and row["feature_id"] in task["feature_ids"], "Review references an unrelated task")
+    require(report.get("decision") == "accepted" and report.get("evidence_sha256") == evidence and
+            report.get("specification_sha256") == digest(doc(root, row["specification"])), "Review is stale or incomplete")
+    for key in ("implementer", "specification_reviewer", "code_reviewer"):
+        require(isinstance(report.get(key), str) and report[key].strip(), f"Missing {key}")
+    implementer = report["implementer"].casefold().strip()
+    reviewers = {report[k].casefold().strip() for k in ("specification_reviewer", "code_reviewer")}
+    require(implementer not in reviewers, "The implementer cannot independently accept the change")
+    sensitive = feature.get("requires_security_review", False) or re.search(
+        r"auth|login|session|token|password|admin|payment|role|permission|database|schema|migration",
+        feature.get("label", "") + " " + feature.get("source_path", ""), re.I)
+    if sensitive:
+        security = report.get("security_reviewer")
+        require(isinstance(security, str) and security.strip() and
+                security.casefold().strip() not in reviewers | {implementer}, "Separate security review required")
+    findings(report)
+
+
+def summary(root, tasks):
+    index, features = scoped_index(root)
+    baseline = read(root, "baseline.json")
+    matrix = read(root, "parity-matrix.json")
+    rows = object_list(matrix, "entries")
+    expected = {(ident, p) for ident, f in features.items() for p in f["platforms"]}
+    sha = integrated_commit(root) if rows else None
+    source = index.get("source_commit")
+    if source:
+        from record_discovery import inventory
+        original = inventory(root, source)["features"]
+        for original_feature in original:
+            ident = original_feature["feature_id"]
+            require(ident in features and original_feature["source_path"] == features[ident]["source_path"]
+                    and set(original_feature["platforms"]) <= set(features[ident]["platforms"]),
+                    f"Source-pinned feature/platform removed or reassigned: {ident}")
+    frozen = baseline.get("source_commit")
+    if frozen:
+        require(frozen == source, "Source baseline and inventory disagree")
+        pinned = baseline.get("required_pairs")
+        require(isinstance(pinned, list) and all(isinstance(p, list) and len(p) == 2 and
+                all(isinstance(v, str) for v in p) for p in pinned), "Invalid baseline scope")
+        require(set(map(tuple, pinned)) <= expected, "Baseline feature/platform removed from inventory")
+    found = set()
+    counts = dict.fromkeys(STATUSES, 0)
+    for row in rows:
+        ident = identifier(row.get("feature_id"), "feature ID")
+        platform_name = identifier(row.get("platform"), "platform")
+        key = (ident, platform_name)
+        require(key in expected and key not in found, f"Unexpected or duplicate pair {key}")
+        found.add(key)
+        status = row.get("status")
+        require(isinstance(status, str) and status in STATUSES and type(row.get("required")) is bool, "Invalid parity row")
+        require(row.get("source_commit") == source and row.get("specification") == features[ident]["specification"],
+                f"Missing source provenance for {key}")
+        require(isinstance(row.get("evidence"), list) and isinstance(row.get("approved_deviations"), list),
+                f"Missing evidence/deviation lists for {key}")
+        for ref in row["approved_deviations"]:
+            decision(root, ref, "deviation", row, sha)
+        if status == "not_applicable" or not row["required"]:
+            require(status == "not_applicable", f"Unapproved scope reduction for {key}")
+            decision(root, row.get("exclusion"), "exclude", row, sha)
+        if status == "blocked":
+            require(isinstance(row.get("blocker"), str) and row["blocker"].strip(), "Blocked row needs a reason")
+        if status in {"verified", "baseline_verified"}:
+            require(frozen, "Missing frozen source baseline")
+            if status == "verified":
+                review(root, row, features[ident], sha, tasks)
+            else:
+                checked_receipts(root, row, "baseline", source)
+        counts[status] += 1
+    require(found == expected, f"Missing required feature/platform pairs: {sorted(expected - found)}")
+    return {"schema_version": V, "integrated_commit": sha, "source_commit": source, "required": len(expected), "verified": counts["verified"],
+            "blocked": counts["blocked"], "approved_exclusions": counts["not_applicable"], "counts": counts,
+            "progress": f"{counts['verified']}/{len(expected)}", "discovery_unknowns": len(index.get("unknowns", []))}
+
+
+def check_release(root, state):
+    require(state["required"] and state["verified"] + state["approved_exclusions"] == state["required"],
+            f"Release blocked: {state['progress']} verified, {state['approved_exclusions']} approved exclusions")
+    sha = state["integrated_commit"]
+    clean_at(root, sha)
+    ready = read(root, "release/readiness.json")
+    require(ready.get("target_commit") == sha, "Missing release readiness review for the integrated commit")
+    findings(ready)
+    approval = decision(root, ready.get("owner_decision"), "release-readiness", integrated=sha)
+    require(approval.get("readiness_sha256") == readiness_digest(ready), "Owner approval does not cover current readiness")
+    for gate in ("backup", "rollback"):
+        value = ready.get(gate)
+        require(isinstance(value, dict), f"Missing {gate} status")
+        if value.get("status") == "not_applicable":
+            require(isinstance(value.get("reason"), str) and value["reason"].strip(), f"Justify {gate} exclusion")
+        else:
+            ref = value.get("evidence")
+            require(value.get("status") == "rehearsed" and isinstance(ref, str) and ref.startswith("reports/") and
+                    doc(root, ref).is_file() and digest(doc(root, ref)) == value.get("sha256"), f"Missing {gate} rehearsal evidence")
+            drill = read(root, ref)
+            require(drill.get("kind") == gate + "-rehearsal" and drill.get("target_commit") == sha and
+                    type(drill.get("exit_code")) is int and drill["exit_code"] == 0 and
+                    all(isinstance(drill.get(k), str) and drill[k].strip() for k in ("observed", "reviewer", "tool_version")),
+                    f"Stale, unrelated or failed {gate} rehearsal")
+            strings(drill, "argv")
+    require(ready.get("discovery_reviewed") is True and ready.get("compatibility_reviewed") is True,
+            "Release requires review of inventory unknowns and installed-client compatibility")
+    return {**state, "release_ready": True, "scope": "readiness only"}
+
+
+def readiness_digest(ready):
+    # Bind the owner decision to the exact operations review without a hash cycle.
+    from record_io import packed
+    return hashlib.sha256(packed(ready)).hexdigest()

@@ -1,0 +1,78 @@
+{
+  "version": 1,
+  "packs": [
+    {
+      "id": "rewrite-typescript",
+      "repository": "https://github.com/rewrite-rs/skills",
+      "revision": "3401e9684565e101c8da6c196f66c01160f77c9a",
+      "license": "BSD-3-Clause",
+      "notice": "Retain the upstream LICENSE with each installed skill.",
+      "clients": [
+        "codex",
+        "claude"
+      ],
+      "roles": [
+        "analyst",
+        "rust",
+        "qa"
+      ],
+      "skills": [
+        {
+          "id": "port-from-typescript",
+          "files": [
+            {
+              "path": "skills/porting/port-from-typescript/BOUNDARY.md",
+              "name": "BOUNDARY.md",
+              "sha256": "1d13bb956c62f49a3a9ebadc28eefbf12dd1a11ddff44d3a235cf80ec5380fd2"
+            },
+            {
+              "path": "skills/porting/port-from-typescript/MAPPING.md",
+              "name": "MAPPING.md",
+              "sha256": "c08962365c6ac4246dae7e0602261613e59297e7759bd84dea8f9c41e85c6f58"
+            },
+            {
+              "path": "skills/porting/port-from-typescript/SKILL.md",
+              "name": "SKILL.md",
+              "sha256": "0c086c851f1692f7cf10b56515929a020d4824cf9be1b239b68eec0a692e9a6b"
+            },
+            {
+              "path": "LICENSE",
+              "name": "LICENSE",
+              "sha256": "86bcebd4014f2633330f963092aad38c238a4831c7fdfb3ba6ae7bd250337ef5"
+            }
+          ]
+        },
+        {
+          "id": "port-to-rust",
+          "files": [
+            {
+              "path": "skills/porting/port-to-rust/ANTIPATTERNS.md",
+              "name": "ANTIPATTERNS.md",
+              "sha256": "d4d4ab1526f2704e79303a456aa1b10ad95ee1b223f25aad04cec792049a619d"
+            },
+            {
+              "path": "skills/porting/port-to-rust/PARITY-CONTRACT.md",
+              "name": "PARITY-CONTRACT.md",
+              "sha256": "a9d123eb8b34b829468a4ed0b58e7b34f68ec2d5f6ce6b79e22cbe4f286c5806"
+            },
+            {
+              "path": "skills/porting/port-to-rust/PHASES.md",
+              "name": "PHASES.md",
+              "sha256": "bff280a45e4fa12a36d77d000e22cba3a9c7be28cab078959e22fb7149bd0209"
+            },
+            {
+              "path": "skills/porting/port-to-rust/SKILL.md",
+              "name": "SKILL.md",
+              "sha256": "1f36c04c0b4f4b9c15707ef591f3a61c3079bbc45885d37c36805ed6faf70900"
+            },
+            {
+              "path": "LICENSE",
+              "name": "LICENSE",
+              "sha256": "86bcebd4014f2633330f963092aad38c238a4831c7fdfb3ba6ae7bd250337ef5"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
