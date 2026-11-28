@@ -89,6 +89,36 @@ class CliTest(unittest.TestCase):
         self.assertEqual((self.host / ".migration/VERSION").read_text(), "0.1.1\n")
         self.assertIn("Host rule", (self.host / "AGENTS.md").read_text())
 
+    def test_records_pipeline_on_the_catalog_fixture(self):
+        """R-04: discover, baseline, plan, status and release-gate on a real (synthetic) legacy app."""
+        legacy = self.source / "evals/fixtures/catalog/legacy"
+        app = Path(self.tmp.name) / "catalog app"
+        shutil.copytree(legacy, app, ignore=shutil.ignore_patterns("node_modules", ".next"))
+        git(app, "init", "-q")
+        git(app, "add", ".")
+        git(app, "commit", "-qm", "legacy catalog app")
+        self.assertEqual(self.cli("install", str(app), "--apply")[0], 0)
+        git(app, "add", ".")
+        git(app, "commit", "-qm", "install studio")
+        hosted = app / ".migration/scripts/migration.py"
+        run = lambda *a: self.cli(*a, cwd=app, script=hosted)
+        self.assertEqual(run("setup", "--skip-downloads")[0], 0)
+        code, found = run("discover")
+        self.assertEqual(code, 0, found)
+        labels = {f["label"] for f in json.loads((app / "migration-project/inventory/features.json").read_text())["features"]}
+        self.assertIn("GET /api/items", labels)
+        self.assertTrue(any("pages/index.js" in label for label in labels))
+        self.assertGreaterEqual(found["result"]["unknowns"], 1, "dynamic code must be flagged, not assumed absent")
+        self.assertEqual(run("baseline")[0], 0)
+        code, planned = run("plan")
+        self.assertEqual(code, 0, planned)
+        self.assertEqual(planned["result"]["tasks"], 2 * found["result"]["features"])
+        code, status = run("status")
+        self.assertEqual((code, status["result"]["progress"]), (0, f"0/{found['result']['pairs']}"))
+        code, gate = run("release-gate")
+        self.assertEqual(code, 1)
+        self.assertIn("Release blocked", gate["error"])
+
     def test_relay_notes_are_never_distributed(self):
         sys.path.insert(0, str(self.source / ".migration/scripts"))
         import distribution

@@ -82,5 +82,7 @@ procedures and check that Codex and Claude receive matching copies" — the skil
 - R-15 offline done test-first: `RedTeamCaseTests` (accepts a complete report; rejects a missed flaw, the decoy
   flagged, a missing or copied secret, and fixing in place), then case `redteam-planted` and fixture
   `evals/fixtures/assessment/redteam/`. `eval --offline` 11/11.
-**Next agent should:** R-04 (dogfood the CLI), R-16 (red-team the studio — Codex, since Claude wrote most of it), R-05 (independent review — best done by
+- R-04 done: dogfooded the CLI on a copy of the catalog legacy app (script in the scratchpad), found no defect, and
+  automated it as `test_records_pipeline_on_the_catalog_fixture`. 59 tests pass.
+**Next agent should:** R-16 (red-team the studio — Codex, since Claude wrote most of it), R-05 (independent review — best done by
   Codex, since Claude wrote most of the code), R-06, R-07, R-11.

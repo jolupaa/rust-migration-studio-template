@@ -134,7 +134,7 @@ failing test in `.migration/tests/`, then a fix, then independent review.
 **Done when:** a campaign report is in `relay/LOG.md`, every finding is fixed or accepted by the owner.
 
 ### R-04 · Dogfood the CLI on the catalog fixture (discover → baseline → plan → status)
-**Status:** Ready
+**Status:** Done (see `git log --grep R-04`) — `test_records_pipeline_on_the_catalog_fixture` runs install → setup → discover → baseline → plan → status → release-gate on the catalog legacy app; result in docs/VERIFICATION_REPORT.md
 **Why:** acceptance criterion 4 (§13) — "discover an existing application, create an evidence-backed baseline and
 generate a valid migration plan and task graph" — is only covered by unit fixtures in `test_records.py`.
 **Steps:** copy `evals/fixtures/catalog/legacy` to a temp Git repo, commit it, `install --apply` from this checkout,
@@ -214,7 +214,7 @@ with owner approval.
 | 1 | Clean checkout previews, installs, preserves host files, upgrades safely | Met | `test_cli.py`, `test_distribution.py` |
 | 2 | Client config and skill discovery; overrides validate against real capabilities | Partly | Codex catalog validated live; Claude catalog path not run live; skills complete (R-01 done) |
 | 3 | Director creates/resumes a real Orca Run, dispatches, recovers without duplicates | Partly | Double-tested only (`test_runtime.py`); live run R-09 |
-| 4 | Discover an app, evidence-backed baseline, valid plan and task graph | Partly | Unit fixtures in `test_records.py`; dogfood R-04 |
+| 4 | Discover an app, evidence-backed baseline, valid plan and task graph | Met (static) | `test_cli.py::test_records_pipeline_on_the_catalog_fixture` on the catalog legacy app; runtime baselining is done by QA workers per feature |
 | 5 | Full-stack fixture: migrated slice, legacy/new comparison, independent review | Partly | Pilot comparison passes (`evals/results/pilot-2026-11-28.json`); review via records flow not yet recorded |
 | 6 | Parity matrix rejects missing evidence, stale commits, invalid statuses, unapproved exclusions | Met | `test_records.py` |
 | 7 | Automated tests incl. adverse and recovery cases | Met | 47 tests; list in `docs/VERIFICATION_REPORT.md` |
@@ -256,4 +256,5 @@ with owner approval.
 | R-03: roles and protocols structure test and rewrite | `git log --grep R-03` | Claude |
 | R-14: red-team role, skills, workflow, protocol and release-gate check | `git log --grep R-14` | Claude |
 | R-15 (offline): planted-vulnerability evaluation case | `git log --grep R-15` | Claude |
+| R-04: CLI dogfood on the catalog fixture, automated | `git log --grep R-04` | Claude |
 | Self-running relay: `relay/turn.py`, `relay/STATE.json`, two Orca automations (O-5, A-12) | see `git log -- relay/turn.py` | Claude |
