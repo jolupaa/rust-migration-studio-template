@@ -490,3 +490,109 @@ def dispatch_task(root,key):
             raise ValueError("Worker receipt missing Dispatch ID. Resume to reconcile it.")
         settled(root,state)
         return {"run_id":state["run_id"],"task_id":row["id"],"dispatch_id":dispatch,"role":contract["role"]}
+
+
+IDLE_AGENT_STATES = {"done","exited","stopped","closed","failed","error"}
+
+
+def worker_label(worker):
+    if (worker.get("workerState") in {"lost","unverifiable","unknown"}
+            or worker.get("projection",{}).get("liveness",{}).get("verdict") == "unverifiable"):
+        return "lost"
+    if worker_active(worker):
+        return "active"
+    return worker.get("dispatchStatus") or "settled"
+
+
+def adopt_run(root,state):
+    """Hand an existing Run to this session only when its recorded director is no longer active."""
+    previous = state.get("director")
+    if not previous or previous == actor():
+        return
+    for entry in orca(root,"agent","list")["agents"]:
+        if entry.get("orcaSessionId") == previous and entry.get("state") not in IDLE_AGENT_STATES:
+            raise ValueError("The recorded director session is still active. Resume from that session.")
+    state["director"] = None
+
+
+def accept(root,key,path):
+    """Record an independent acceptance report for a completed native task."""
+    configuration = validate(root,online=True)
+    with locked(root):
+        state = state_for(root)
+        bind(root,state,workspace(root),configuration["roles"]["director"])
+        plan,known,_ = graph(root,state)
+        by_id = task_map(plan)
+        if key not in known:
+            raise ValueError(f"Unknown task {key}.")
+        if known[key]["status"] != "completed":
+            raise ValueError(f"Native task for {key} is {known[key]['status']}; it must be completed before acceptance.")
+        state["accepted"][key] = {"path":path,"digest":acceptance(root,by_id[key],path)}
+        save(root,state)
+        return {"task":key,"accepted":path}
+
+
+def resume(root,adopt=False):
+    """Reconcile the journal with live Orca state without starting or completing any work."""
+    configuration = validate(root,online=True)
+    with locked(root):
+        state = state_for(root)
+        if not state.get("run_id"):
+            action = ("An earlier start left an unconfirmed receipt. Run start --here to reconcile it with Orca."
+                      if state.get("pending") else "No Run is recorded. Use start to create or attach the director.")
+            return {"run_id":None,"pending":state.get("pending"),"tasks":[],"unmanaged_workers":[],"actions":[action]}
+        if adopt:
+            adopt_run(root,state)
+        bind(root,state,workspace(root),configuration["roles"]["director"])
+        tasks,workers = inventory(root,state)
+        head = git(root,"rev-parse","HEAD")
+        titles = {}
+        for row in tasks:
+            titles.setdefault(row.get("task_title"),[]).append(row)
+        rows,actions,managed = [],[],set()
+        for contract in contracts(root):
+            key = contract["id"]
+            entry = {"id":key,"role":contract["role"],"base_drift":contract["base_commit"] != head,
+                     "native_task":None,"native_status":None,"worker":None,"dispatches":[]}
+            matches = titles.get(key,[])
+            if len(matches) > 1:
+                entry["state"] = "duplicate_native_tasks"
+                actions.append(f"{key}: several native tasks share this contract ID. Inspect Orca before any dispatch.")
+            elif not matches:
+                entry["state"] = "unregistered"
+            else:
+                row = matches[0]
+                managed.add(row["id"])
+                attempts = [w for w in workers if w.get("taskId") == row["id"]]
+                entry.update(native_task=row["id"],native_status=row.get("status"),
+                             worker=worker_label(attempts[-1]) if attempts else None,
+                             dispatches=[w.get("dispatchId") for w in attempts])
+                prior = state["accepted"].get(key)
+                if prior:
+                    try:
+                        valid = acceptance(root,contract,prior["path"]) == prior["digest"]
+                    except (ValueError,OSError):
+                        valid = False
+                    entry["state"] = "accepted" if valid else "acceptance_stale"
+                    if not valid:
+                        actions.append(f"{key}: acceptance evidence changed or is stale. Re-verify at the integrated commit.")
+                elif row.get("status") == "completed":
+                    entry["state"] = "needs_acceptance"
+                    actions.append(f"{key}: completed in Orca but not independently accepted. Review the actual diff and evidence.")
+                else:
+                    entry["state"] = row.get("status") or "unknown"
+                if entry["worker"] == "lost":
+                    actions.append(f"{key}: worker {entry['dispatches'][-1]} is lost or unverifiable. Inspect it with "
+                                   "orca orchestration worker-show and fence it before any new attempt.")
+            if entry["base_drift"] and entry["state"] not in {"accepted"}:
+                actions.append(f"{key}: base commit differs from HEAD. Issue a successor contract at the current integration SHA.")
+            rows.append(entry)
+        unmanaged = [{"taskId":w.get("taskId"),"dispatchId":w.get("dispatchId"),"worker":worker_label(w)}
+                     for w in workers if w.get("taskId") not in managed]
+        for worker in unmanaged:
+            actions.append(f"Worker {worker['dispatchId']} is not attached to a studio contract. Inspect it before dispatching.")
+        if state.get("pending"):
+            actions.append(f"Unconfirmed {state['pending']['kind']} receipt for {state['pending']['key']}. "
+                           "Check it with orca orchestration request-show before retrying.")
+        return {"run_id":state["run_id"],"director":state["director"],"head":head,"pending":state.get("pending"),
+                "tasks":rows,"unmanaged_workers":unmanaged,"actions":actions or ["No recovery needed."]}

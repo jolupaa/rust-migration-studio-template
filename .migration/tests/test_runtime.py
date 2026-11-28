@@ -74,7 +74,7 @@ def git(root,*args):
     return subprocess.check_output(["git","-C",str(root),*args],text=True,stderr=subprocess.DEVNULL).strip()
 
 
-class RuntimeTests(unittest.TestCase):
+class Fixture(unittest.TestCase):
     def setUp(self):
         self.stack = contextlib.ExitStack()
         self.addCleanup(self.stack.close)
@@ -103,6 +103,8 @@ class RuntimeTests(unittest.TestCase):
                                "source_commit":self.sha,"approval_required":False,
                                "read_only_references":[],"skills":[]})
 
+
+class RuntimeTests(Fixture):
     def test_recover_lost_run_receipt(self):
         self.api.fail_after_create = True
         with self.assertRaisesRegex(RuntimeError,"lost receipt"):
@@ -169,6 +171,118 @@ class RuntimeTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"symlink"):
             runtime.start_here(self.root)
         self.assertEqual(list(other.iterdir()),[])
+
+
+class ResumeTests(Fixture):
+    def rows(self, report):
+        return {row["id"]: row for row in report["tasks"]}
+
+    def test_resume_without_run_changes_nothing(self):
+        report = runtime.resume(self.root)
+        self.assertIsNone(report["run_id"])
+        self.assertIn("start", report["actions"][0])
+        self.assertEqual(self.api.runs, [])
+
+    def test_lost_worker_is_never_reported_complete(self):
+        self.contract("A",["backend/**"])
+        runtime.start_here(self.root)
+        runtime.dispatch_task(self.root,"A")
+        self.api.tasks[0]["status"] = "completed"
+        self.api.workers[0].update(workerState="lost", terminalState="retained")
+        row = self.rows(runtime.resume(self.root))["A"]
+        self.assertEqual(row["worker"], "lost")
+        self.assertEqual(row["state"], "needs_acceptance")
+        self.assertNotIn(row["state"], {"accepted","integrated","verified"})
+
+    def test_unregistered_drifted_and_unmanaged_work_is_reported(self):
+        self.contract("A",["backend/**"])
+        self.contracts[0]["base_commit"] = "0"*40
+        runtime.start_here(self.root)
+        self.api.workers.append({"taskId":"foreign","dispatchId":"ctx_f","workerState":"ready",
+                                 "dispatchStatus":"dispatched","terminalState":"active"})
+        report = runtime.resume(self.root)
+        row = self.rows(report)["A"]
+        self.assertEqual(row["state"], "unregistered")
+        self.assertTrue(row["base_drift"])
+        self.assertEqual([w["dispatchId"] for w in report["unmanaged_workers"]], ["ctx_f"])
+        self.assertEqual(self.api.starts, 0)
+
+    def test_pending_task_receipt_is_reconciled(self):
+        self.contract("A",["backend/**"])
+        runtime.start_here(self.root)
+        runtime.dispatch_task(self.root,"A")
+        state = runtime.state_for(self.root)
+        text = self.api.tasks[0]["spec"]
+        state["pending"] = {"kind":"task","key":"A","spec":runtime.digest(text)}
+        runtime.save(self.root,state)
+        report = runtime.resume(self.root)
+        self.assertIsNone(report["pending"])
+        self.assertIsNone(runtime.state_for(self.root)["pending"])
+
+    def test_other_director_needs_adoption_of_an_absent_session(self):
+        runtime.start_here(self.root)
+        with patch.dict(os.environ,{"ORCA_AGENT_SESSION_ID":"second-director"}):
+            self.api.agents.append({"orcaSessionId":"second-director","worktreeId":"fixture-worktree",
+                                    "agent":"codex","kind":"chat","state":"working"})
+            self.api.bound = None
+            with self.assertRaisesRegex(ValueError,"another director"):
+                runtime.resume(self.root)
+            self.api.agents[0]["state"] = "working"
+            with self.assertRaisesRegex(ValueError,"still active"):
+                runtime.resume(self.root, adopt=True)
+            self.api.agents[0]["state"] = "done"
+            report = runtime.resume(self.root, adopt=True)
+        self.assertEqual(report["run_id"], "run_f1")
+        self.assertEqual(runtime.state_for(self.root)["director"], "second-director")
+        self.assertEqual(len(self.api.runs), 1)
+
+
+class AcceptanceTests(Fixture):
+    def report(self, **changes):
+        evidence = self.root/"migration-project/reports/A-check.txt"
+        evidence.parent.mkdir(parents=True, exist_ok=True)
+        evidence.write_text("ok\n")
+        import hashlib
+        report = {"task_id":"A","source_commit":self.sha,"integrated_commit":self.sha,"result":"accepted",
+                  "implementer":"ctx_new","reviewer":"qa-session",
+                  "checks":[{"artifact":"migration-project/reports/A-check.txt","exit_code":0,
+                             "sha256":hashlib.sha256(b"ok\n").hexdigest()}]}
+        report.update(changes)
+        path = self.root/"migration-project/reports/A-acceptance.json"
+        path.write_text(json.dumps(report))
+        return "migration-project/reports/A-acceptance.json"
+
+    def setUp(self):
+        super().setUp()
+        self.stack.enter_context(patch("runtime.integrated",return_value=self.sha))
+        self.contract("A",["backend/**"])
+        self.contract("C",["client/**"],["A"])
+        runtime.start_here(self.root)
+        runtime.dispatch_task(self.root,"A")
+
+    def test_accept_requires_completed_native_task(self):
+        with self.assertRaisesRegex(ValueError,"completed"):
+            runtime.accept(self.root,"A",self.report())
+        self.assertEqual(runtime.state_for(self.root)["accepted"],{})
+
+    def test_self_review_is_rejected(self):
+        self.api.tasks[0]["status"] = "completed"
+        with self.assertRaisesRegex(ValueError,"independent"):
+            runtime.accept(self.root,"A",self.report(reviewer="ctx_new"))
+
+    def test_accepted_prerequisite_unblocks_dependent(self):
+        self.api.tasks[0]["status"] = "completed"
+        runtime.accept(self.root,"A",self.report())
+        self.assertEqual(runtime.dispatch_task(self.root,"C")["task_id"],"task_2")
+        self.assertEqual(self.api.starts,2)
+
+    def test_changed_evidence_invalidates_acceptance(self):
+        self.api.tasks[0]["status"] = "completed"
+        runtime.accept(self.root,"A",self.report())
+        (self.root/"migration-project/reports/A-check.txt").write_text("tampered\n")
+        with self.assertRaisesRegex(ValueError,"changed|failed|missing"):
+            runtime.dispatch_task(self.root,"C")
+        self.assertEqual(self.api.starts,1)
 
 
 class ModelTests(unittest.TestCase):
