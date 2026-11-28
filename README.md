@@ -60,8 +60,8 @@ canonical skill source, and bounded blocks in `AGENTS.md`, `CLAUDE.md` and `.git
 
 ## Limitations
 
-- Verified on Linux x86_64 only. The pilot ran the Linux Axum backend and Chromium SSR web; iOS, Android, WASM CSR and
-  PostgreSQL have not run (`evals/results/pilot-2026-11-28.json`).
+- Verified on Linux x86_64 only. The pilot ran the Linux Axum backend, Chromium SSR web and a wasm32 shared-core check;
+  iOS, Android, a WASM CSR app and PostgreSQL have not run (`evals/results/pilot-2026-11-28-wasm.json`).
 - The Orca adapter is tested against a recorded double of Orca 1.4.278. A live worker dispatch has not been exercised
   end to end, because it spends model usage and needs owner approval.
 - Live model evaluations (`eval --live`) are implemented but have not been run; no benchmark results are claimed.

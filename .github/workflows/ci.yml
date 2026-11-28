@@ -47,6 +47,8 @@ jobs:
         with:
           node-version: "24"
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
       - name: Build legacy fixture
         working-directory: evals/fixtures/catalog/legacy
         run: npm ci && npm run build

@@ -74,6 +74,25 @@ def check_api(base):
     return outcomes
 
 
+SERVER_ONLY = ('axum', 'tokio', 'hyper', 'leptos', 'sqlx', 'tower')
+
+
+def wasm_shared_core():
+    """Gate E for the pilot: the portable crate compiles for wasm32 and pulls in no server-only dependency."""
+    if subprocess.run(['rustup', 'target', 'list', '--installed'], capture_output=True, text=True).stdout.split().count('wasm32-unknown-unknown') == 0:
+        return 'unmeasured', 'wasm32-unknown-unknown target not installed'
+    check = subprocess.run(['cargo', 'check', '--locked', '-p', 'catalog-domain', '--target', 'wasm32-unknown-unknown'],
+                           cwd=REPLACEMENT, capture_output=True, text=True, timeout=600)
+    if check.returncode:
+        return 'failed', check.stderr[-500:]
+    tree = subprocess.run(['cargo', 'tree', '--locked', '-p', 'catalog-domain', '--target', 'wasm32-unknown-unknown',
+                           '-e', 'normal', '--prefix', 'none'], cwd=REPLACEMENT, capture_output=True, text=True, timeout=120)
+    leaked = sorted({line.split()[0] for line in tree.stdout.splitlines() if line.split() and line.split()[0] in SERVER_ONLY})
+    if tree.returncode or leaked:
+        return 'failed', f'server-only dependencies in the wasm tree: {leaked}'
+    return 'passed', 'cargo check -p catalog-domain --target wasm32-unknown-unknown; no server-only dependencies'
+
+
 def run(binary, browser):
     with service(['node', 'server.cjs'], LEGACY) as old, service([str(binary.resolve())], REPLACEMENT) as new:
         before, after = check_api(old), check_api(new)
@@ -83,10 +102,11 @@ def run(binary, browser):
         if browser:
             command += [str(browser.resolve())]
         report = json.loads(subprocess.check_output(command, text=True, timeout=70))
-        return {'kind': 'live-loopback-pilot', 'api_cases': list(before), 'browser': report,
+        wasm, wasm_detail = wasm_shared_core()
+        return {'kind': 'live-loopback-pilot', 'api_cases': list(before), 'browser': report, 'wasm_detail': wasm_detail,
                 'platforms': {'linux-backend': 'passed' if sys.platform.startswith('linux') else 'unmeasured',
                               'chromium-ssr-web': 'passed', 'ios': 'unmeasured', 'android': 'unmeasured',
-                              'wasm-csr': 'unmeasured', 'postgresql': 'unmeasured'}}
+                              'wasm32-shared-core': wasm, 'wasm-csr-app': 'unmeasured', 'postgresql': 'unmeasured'}}
 
 
 if __name__ == '__main__':

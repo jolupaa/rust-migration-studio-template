@@ -90,5 +90,8 @@ procedures and check that Codex and Claude receive matching copies" — the skil
   (exploit worked); fix in `runtime.accept` binds the implementer to Orca's recorded dispatches for the task and
   refuses a reviewer who is one of them. Now passes; 60 tests. Claude both found and fixed it, so it is **not**
   independently reviewed: Codex must review the fix and re-attack (R-05, R-16).
+- R-06: installed `wasm32-unknown-unknown` with rustup (owner informed in chat); extracted `catalog-domain` (portable
+  rules + 2 unit tests) from the pilot replacement; pilot now measures `wasm32-shared-core` (passed) with a
+  server-only-dependency leak check; CI pilot job adds the target. Pilot rerun: all 10 comparisons still pass.
 **Next agent should:** R-16 (red-team the studio — Codex, since Claude wrote most of it), R-05 (independent review — best done by
   Codex, since Claude wrote most of the code), R-06, R-07, R-11.

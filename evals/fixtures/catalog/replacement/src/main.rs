@@ -1,50 +1,12 @@
 use axum::{Json, Router, extract::RawQuery, http::StatusCode, response::Html, routing::get};
 use leptos::prelude::*;
-use serde::Serialize;
+use catalog_domain::Item;
 use serde_json::{Value, json};
 use std::{env, fs};
 use tokio::net::TcpListener;
 
-#[derive(Serialize)]
-struct Item {
-    id: u32,
-    name: &'static str,
-    category: &'static str,
-}
-
-const ITEMS: &[Item] = &[
-    Item {
-        id: 11,
-        name: "Field notes",
-        category: "paper",
-    },
-    Item {
-        id: 20,
-        name: "Málaga map",
-        category: "paper",
-    },
-    Item {
-        id: 31,
-        name: "Oak stamp",
-        category: "wood",
-    },
-];
-
 fn catalog(query: Option<&str>) -> Result<(String, Vec<&'static Item>), StatusCode> {
-    let mut fields = form_urlencoded::parse(query.unwrap_or_default().as_bytes())
-        .filter(|(key, _)| key == "category");
-    let category = fields
-        .next()
-        .map(|(_, value)| value.into_owned())
-        .unwrap_or_default();
-    if fields.next().is_some() || !["", "paper", "wood", "metal"].contains(&category.as_str()) {
-        return Err(StatusCode::BAD_REQUEST);
-    }
-    let items = ITEMS
-        .iter()
-        .filter(|row| category.is_empty() || category == row.category)
-        .collect();
-    Ok((category, items))
+    catalog_domain::catalog(query).map_err(|_| StatusCode::BAD_REQUEST)
 }
 
 async fn items(RawQuery(query): RawQuery) -> (StatusCode, Json<Value>) {

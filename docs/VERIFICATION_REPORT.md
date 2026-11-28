@@ -14,7 +14,7 @@ commit that adds this file.
 | Configuration, skills, records | `migration.py validate` | pass |
 | Live model catalog validation | `migration.py validate --online` | pass; six Codex roles resolved via `codex app-server model/list` |
 | Offline evaluation | `migration.py eval --offline` | 11/11 cases accept the reference and reject the regression |
-| Loopback pilot | `python3 evals/runner/pilot.py --browser <chromium>` | pass: 5 API contract cases, 5 Chromium journeys (`evals/results/pilot-2026-11-28.json`) |
+| Loopback pilot | `python3 evals/runner/pilot.py --browser <chromium>` | pass: 5 API contract cases, 5 Chromium journeys, wasm32 shared-core check (`evals/results/pilot-2026-11-28-wasm.json`) |
 | Tool report | `migration.py doctor --scope studio --scope backend --scope web-csr` | ran; reports `trunk` and `wasm32-unknown-unknown` missing on this host |
 
 Adverse and recovery cases covered by the suite include: interrupted install and resume, local edits and damaged
@@ -30,7 +30,7 @@ unapproved spending in live evaluations and critical failures that must not be a
 | Live Orca worker dispatch end to end | Starts real agents and spends model usage; needs owner approval. The adapter is tested against a double of Orca 1.4.278. |
 | iOS (Xcode, simulator, UniFFI Swift bindings) | Xcode is unavailable on Linux. |
 | Android (Gradle, emulator, Kotlin bindings) | Android SDK/NDK paths not configured on this host. |
-| WASM CSR build | `wasm32-unknown-unknown` target and Trunk not installed. |
+| WASM CSR app build | The shared core compiles for wasm32 (measured); no Leptos CSR app exists in the fixture and Trunk is not installed. |
 | PostgreSQL parity | The pilot fixture uses in-memory data; no database container was started. |
 | Live model evaluations (`eval --live`) | Opt-in and budgeted; no budget approved. No benchmark results are claimed. |
 | GitHub Actions workflow | Written (`.github/workflows/ci.yml`) but not yet run on GitHub. |

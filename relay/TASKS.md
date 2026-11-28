@@ -153,7 +153,7 @@ spec drift and false claims in the docs. Record findings with severity in `relay
 **Done when:** findings are recorded and each is fixed or explicitly accepted.
 
 ### R-06 · Pilot coverage for WASM CSR
-**Status:** Ready (installs a Rust target with `rustup target add wasm32-unknown-unknown`; mention it to the owner)
+**Status:** Done for the shared core (see `git log --grep R-06`): `catalog-domain` crate compiles for wasm32 with no server-only deps, measured by the pilot (`wasm32-shared-core: passed`) and in CI. A Leptos CSR app build (Trunk) is still unmeasured; add one if a CSR route is ever required.
 **Why:** `doctor` reports `wasm32-unknown-unknown` and `trunk` missing; the pilot reports `wasm-csr: unmeasured`.
 **Steps:** add the target, extract the browser-safe part of the replacement into a crate that compiles for
 `wasm32-unknown-unknown` with no server-only deps, add a `cargo check --target wasm32-unknown-unknown` step to the
@@ -231,7 +231,7 @@ with owner approval.
 | 4 Verification | Done (records, schemas, gates, templates) |
 | 5 Tool integration | Done for detection and CI; WASM/DB pending (R-06, R-07) |
 | 6 Evaluations | Offline done; live pending (R-12) |
-| 7 End-to-end pilot | Backend + Chromium web done; other platforms pending |
+| 7 End-to-end pilot | Backend, Chromium SSR web and wasm32 shared core done; iOS, Android, PostgreSQL pending |
 | 8 Release preparation | Pending (R-13) |
 
 ---
@@ -257,4 +257,5 @@ with owner approval.
 | R-14: red-team role, skills, workflow, protocol and release-gate check | `git log --grep R-14` | Claude |
 | R-15 (offline): planted-vulnerability evaluation case | `git log --grep R-15` | Claude |
 | R-04: CLI dogfood on the catalog fixture, automated | `git log --grep R-04` | Claude |
+| R-06: portable `catalog-domain` crate, wasm32 check in pilot and CI | `git log --grep R-06` | Claude |
 | Self-running relay: `relay/turn.py`, `relay/STATE.json`, two Orca automations (O-5, A-12) | see `git log -- relay/turn.py` | Claude |
