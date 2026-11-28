@@ -115,7 +115,7 @@ schema; the release gate refuses with an open critical/high finding and passes o
 the workflow, protocol, two skills and role profile pass the structure tests; docs updated.
 
 ### R-15 · Prove the red team works: planted-vulnerability evaluation
-**Status:** Ready
+**Status:** Offline part done (see `git log --grep R-15`): case `redteam-planted` with five planted flaws, a safe decoy and a canary secret; `eval --offline` 11/11. Live run of a real red-team agent against it still needs the P-4 budget (tracked under R-12).
 **Why:** a red-team role is only useful if it actually finds things. §12 requires evaluations, not claims.
 **Steps:** add `evals/fixtures/vulnerable-catalog/` — a copy of the catalog replacement with planted, documented
 flaws (an IDOR, a missing auth check on an admin route, a reflected XSS, a path traversal, a secret in the WASM
@@ -255,4 +255,5 @@ with owner approval.
 | R-02: workflow structure test and 11 rewritten workflows | `git log --grep R-02` | Claude |
 | R-03: roles and protocols structure test and rewrite | `git log --grep R-03` | Claude |
 | R-14: red-team role, skills, workflow, protocol and release-gate check | `git log --grep R-14` | Claude |
+| R-15 (offline): planted-vulnerability evaluation case | `git log --grep R-15` | Claude |
 | Self-running relay: `relay/turn.py`, `relay/STATE.json`, two Orca automations (O-5, A-12) | see `git log -- relay/turn.py` | Claude |

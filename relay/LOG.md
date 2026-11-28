@@ -79,6 +79,8 @@ procedures and check that Codex and Claude receive matching copies" — the skil
 - Owner clarified O-6: the red team tells the director to fix; it never fixes code. R-14 done test-first: release-gate
   test extended (refuses without campaign, with open high finding, resolved finding without exploit test, failing
   exploit suite); plumbing tests (7 roles, 21 skills, redteam contract, Gate R); then implementation. 56 tests pass.
-**Next agent should:** R-15 (planted-vulnerability eval), R-04 (dogfood the CLI), R-16 (red-team the studio — Codex,
-  since Claude wrote most of it), R-05 (independent review — best done by
+- R-15 offline done test-first: `RedTeamCaseTests` (accepts a complete report; rejects a missed flaw, the decoy
+  flagged, a missing or copied secret, and fixing in place), then case `redteam-planted` and fixture
+  `evals/fixtures/assessment/redteam/`. `eval --offline` 11/11.
+**Next agent should:** R-04 (dogfood the CLI), R-16 (red-team the studio — Codex, since Claude wrote most of it), R-05 (independent review — best done by
   Codex, since Claude wrote most of the code), R-06, R-07, R-11.

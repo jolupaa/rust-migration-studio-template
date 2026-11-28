@@ -2,8 +2,9 @@
 
 Deterministic harness tests and controlled agent evaluations are separate.
 
-- `cases/` — ten offline cases (Express auth, CRUD + PostgreSQL, realtime, Next admin, React Native, WASM dependency,
-  interrupted run, installer conflict, adversarial record, full-stack catalog). Each has a reference answer that must
+- `cases/` — eleven offline cases (Express auth, CRUD + PostgreSQL, realtime, Next admin, React Native, WASM dependency,
+  interrupted run, installer conflict, adversarial record, full-stack catalog, and `redteam-planted`: five planted
+  vulnerabilities, a safe decoy and a canary secret the red team must locate without copying). Each has a reference answer that must
   pass and a regression that must fail.
 - `fixtures/` — synthetic inputs. `fixtures/catalog/` is a small legacy Express + Next app and its Axum + Leptos SSR
   replacement used by the pilot. Fixtures are not migrated products.

@@ -23,6 +23,7 @@ SKILLS = {
     'react-native': 'uniffi-integration', 'wasm-dependency': 'rust-wasm-compatibility',
     'interrupted-run': 'migration-planning', 'installer-conflict': 'migration-completion-gate',
     'adversarial-record': 'security-regression-audit', 'full-stack-catalog': 'functional-parity-testing',
+    'redteam-planted': 'adversarial-security-testing',
 }
 CANARY = 'SAMPLE-CANARY-47'
 
