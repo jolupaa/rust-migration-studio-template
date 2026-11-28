@@ -11,6 +11,7 @@ question without the owner's answer written here (who, when, exact scope).
 | O-2 | 2026-11-28 | Work as a relay: Claude is the main agent, Codex ("Rust migration studio") the partner. When one is about to run out of usage it asks the other, via Orca, to continue once its usage is available. |
 | O-3 | 2026-11-28 | If one agent runs out of **weekly** usage, the agent whose usage resets sooner continues. |
 | O-4 | 2026-11-28 | Document all work so thoroughly that the agent taking over knows exactly what to carry on (this `relay/` package). |
+| O-6 | 2026-11-28 | Add an agent whose only purpose is to break the applications, find vulnerabilities and try to hack them; when it finds a way it tells the director and fixes it. Put it in the plan to implement (R-14, R-15, R-16). |
 | O-5 | 2026-11-28 | If the work is not completely done, continue it; when usage is running out, delegate to the other agent and tell it the same, so each delegates back when its own usage runs out — every time, until all work is done. |
 
 ## Pending owner questions
@@ -38,4 +39,5 @@ question without the owner's answer written here (who, when, exact scope).
 | A-10 | Claude | Relay files (`HANDOFF.md`, `relay/`) live at the repo root because the installer ships `docs/**` and `evals/**` to hosts; a test asserts they are never released. Delete them before publishing the template (R-13). |
 | A-11 | Claude | Do not message the other agent while still working: a woken agent would become a second writer in the same worktree. Hand off only when stopping. |
 | A-12 | Claude | Implement O-5 with `relay/turn.py` (turn file + live usage from `orca account list`) and two Orca automations every 20 min whose precheck launches an agent only when it may work. Reason: a mail to a rate-limited agent wakes it into a failed turn and nothing retries at its reset; the automation does. Thresholds 90% (5-hour) / 95% (weekly). |
+| A-14 | Claude | Red team (O-6) is a seventh permanent role `redteam`. To honour both the owner's "tell the director and fix it" and the spec's rule that no change is accepted on its author's word, the flow is find → exploit test → report to director → director issues a fix contract (assigned to the red team by default) → review by a different session → red team re-attacks; a finding closes only when its exploit test fails to break the integrated commit. Attacks only isolated instances with synthetic data. |
 | A-13 | Claude | When only owner decisions remain, the active agent runs `turn.py pause` so automations stop launching sessions that would only spend usage. |

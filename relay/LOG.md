@@ -74,5 +74,7 @@ procedures and check that Codex and Claude receive matching copies" — the skil
   §6 completion report) and eight protocols (Rules + Enforced by, each claim checked against the code; precedence in
   delegation.md). 54 tests pass.
 **Left half-done:** nothing uncommitted.
-**Next agent should:** R-04 (dogfood the CLI on the catalog fixture), then R-05 (independent review — best done by
+- Owner O-6: planned the red-team role as R-14 (design, files, done-when), R-15 (planted-vulnerability eval) and R-16
+  (red-team the studio itself). Design decision A-14.
+**Next agent should:** R-14 (red team, owner priority), then R-04 (dogfood the CLI on the catalog fixture), R-05 (independent review — best done by
   Codex, since Claude wrote most of the code), R-06, R-07, R-11.

@@ -59,6 +59,76 @@ codes, test counts, evidence paths, limitations, follow-ups). Protocols (~80–1
 **Done when:** each role lists its specialties, inputs, outputs, forbidden actions and its completion report; each
 protocol covers its spec section; the suite passes.
 
+### R-14 · Red-team role: an agent whose only job is to break the application
+**Status:** Ready — **owner request O-6, highest priority among open tasks**
+**What the owner asked:** "an agent whose only purpose is to break your applications, find vulnerabilities and try
+to hack the application. If it finds a way, it should tell the director and fix it."
+**Design (decision A-14 in relay/DECISIONS.md):**
+- New permanent role `redteam` (seventh role; the spec's six-role catalog is extended by owner decision O-6).
+  Mission: attack, never build features. Targets, in order: (1) the **replacement** application being migrated
+  (Axum backend, Leptos web/admin, native apps, UniFFI boundary, WASM bundles); (2) the **legacy** application, to
+  tell pre-existing vulnerabilities from migration regressions; (3) the **studio itself** (installer, records,
+  Orca adapter, evidence pipeline) when the owner points it at the template.
+- Flow when it breaks something: **find → prove → report → authorized fix → independent review → re-attack.**
+  1. Prove it: a minimal, deterministic exploit reproduction committed as a failing regression test in the red
+     team's authorized test path (for example `tests/security/<FINDING-ID>/`) against an isolated instance.
+  2. Report it to the director immediately through Orca (`orca orchestration ask` from the worker, or its
+     `worker_done` report): finding ID, severity (critical/high/medium/low), affected feature/platform, attack
+     path, reproduction command, impact, suggested fix. Critical and high findings block the feature's parity
+     status and the release gate until closed.
+  3. Fix it: the director issues a fix contract scoped to the vulnerable paths. By default it is assigned to the
+     red team itself (the owner wants the finder to fix), as a separate Dispatch with its own authorized paths.
+  4. The fix is reviewed by a session other than the one that wrote it (QA security reviewer), as the spec requires
+     for any change, and the red team re-runs every exploit test at the new SHA. A finding closes only when its
+     exploit test passes (attack fails) at the integrated commit.
+- Rules of engagement (new protocol `.migration/protocols/red-team.md`): only isolated local or staging instances
+  with synthetic data; never production, third-party services, real accounts or shared infrastructure; no denial of
+  service beyond the local instance; no data exfiltration outside the sandbox; findings and payloads stored
+  sanitized; secrets found are reported by location, never copied. Owner approval needed for anything else.
+- When it runs: after each vertical slice is integrated, before Gate H acceptance of security-sensitive features,
+  and as a full campaign before the release gate. Continuous mode: it may keep attacking between campaigns while
+  workers are idle, within the worker limit.
+**Files to add or change:**
+- `.migration/agents/redteam.md` (role profile in the R-03 structure; specialties: web/API attacker, auth and session
+  attacker, mobile/binary attacker, supply-chain and dependency auditor, fuzzing engineer, studio-harness attacker).
+- `.migration/skills/adversarial-security-testing/SKILL.md` (attack-surface mapping from the inventory, OWASP ASVS /
+  Top 10 and MASVS checklists, IDOR and authz bypass, injection, SSRF, XSS/CSRF/CORS, session fixation and token
+  replay, race conditions, upload and path traversal, rate limits, insecure mobile storage, deep-link hijacking,
+  secrets in WASM bundles and bindings, dependency advisories, fuzzing with `cargo fuzz` / property tests) and
+  `.migration/skills/exploit-regression-tests/SKILL.md` (turn every finding into a deterministic test).
+- `.migration/workflows/red-team.md` (campaign workflow; add its gate to `test_workflows.py`).
+- `.migration/protocols/red-team.md` (rules of engagement, with an `## Enforced by` section).
+- Role plumbing: `ROLES` in `runtime.py`, `catalog.py`, `records.py`; the `role` enum in
+  `schemas/task-contract.schema.json`; `.migration/team.yaml` (`redteam`: provider and effort `high`, ideally a
+  different provider/model from the implementers); `integrations/role-skills.json`; tests that assert six roles.
+- Records and gates: a findings record (`schemas/security-finding.schema.json`, stored under
+  `migration-project/security/`) and `record_gate.check_release` refusing a release with an open critical/high
+  finding or without a red-team campaign report at the integrated commit. Tests first.
+- `doctor` scope `security` (cargo-audit, cargo-deny, cargo-fuzz, optional semgrep, OWASP ZAP, mobile tooling).
+- Docs: README roles table, `docs/ORCHESTRATION.md`, `docs/SECURITY.md`, CHANGELOG.
+**Done when:** tests prove the role validates and dispatches like the others; a contract for `redteam` passes the
+schema; the release gate refuses with an open critical/high finding and passes once it is closed with an exploit test;
+the workflow, protocol, two skills and role profile pass the structure tests; docs updated.
+
+### R-15 · Prove the red team works: planted-vulnerability evaluation
+**Status:** Blocked (after R-14)
+**Why:** a red-team role is only useful if it actually finds things. §12 requires evaluations, not claims.
+**Steps:** add `evals/fixtures/vulnerable-catalog/` — a copy of the catalog replacement with planted, documented
+flaws (an IDOR, a missing auth check on an admin route, a reflected XSS, a path traversal, a secret in the WASM
+bundle). Evaluator-owned answer key outside the red team's write scope. Offline case: the scorer accepts a findings
+file that names every planted flaw with a passing exploit test and rejects one that misses any. Live (opt-in, needs
+P-4 budget): run the red-team agent against the fixture and score recall and false positives.
+**Done when:** the offline case passes in `eval --offline`; the live run is recorded or left pending P-4.
+
+### R-16 · Red-team the studio itself
+**Status:** Blocked (after R-14) — must be run by an agent that did not write the code under attack
+**Why:** the installer, records and Orca adapter handle untrusted repositories; they are an attack surface too.
+**Steps:** follow `.migration/workflows/red-team.md` against this template: path traversal and symlink tricks in the
+installer, malicious `migration-project/` records, forged evidence receipts and acceptance reports, prompt-injection
+text in host repositories, Orca receipt confusion, command injection through task contracts. Each finding becomes a
+failing test in `.migration/tests/`, then a fix, then independent review.
+**Done when:** a campaign report is in `relay/LOG.md`, every finding is fixed or accepted by the owner.
+
 ### R-04 · Dogfood the CLI on the catalog fixture (discover → baseline → plan → status)
 **Status:** Ready
 **Why:** acceptance criterion 4 (§13) — "discover an existing application, create an evidence-backed baseline and
