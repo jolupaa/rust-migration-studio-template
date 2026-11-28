@@ -33,9 +33,11 @@ written.
 procedures and check that Codex and Claude receive matching copies" — the skills were left as stubs (now R-01).
 `migration.py` did not exist.
 
-## S2 · Claude · 2026-11-28 13:34–
-**Started from:** `4807f35` + uncommitted work in four worktrees · **Ended at:** see latest commit
-**Why it ended:** (fill in at handoff)
+## S2 · Claude · 2026-11-28 13:34–14:25
+**Started from:** `4807f35` + uncommitted work in four worktrees · **Ended at:** the commit that records this handoff
+**Why it ended:** handoff to Codex. The remaining Ready work is R-05 and R-16 (must be done by Codex: they review and
+attack Claude's code) and R-07 (heavy; Codex has more weekly budget — Claude 88% weekly, Codex 35%). Codex's 5-hour
+window was full until 15:33, so no mail was sent; the `Rust relay - codex` automation starts Codex after the reset.
 **Did:**
 - Consolidated the three `/tmp` worker outputs into this worktree (no file overlaps) and committed `3a50b29`.
 - Runtime: 5 of 7 tests failed because `OrcaDouble` lacked `agent list` (called by `session_provider` when
@@ -109,5 +111,9 @@ procedures and check that Codex and Claude receive matching copies" — the skil
   test-driven-development) and `swiftui-pro`; downloads were hashed in an isolated scratch dir and scanned (no risky
   instructions); `pack --apply` into a scratch host verified every checksum. Reviewed-not-pinned list with reasons in
   the skill-packs README. 61 tests pass.
-**Next agent should:** R-16 (red-team the studio — Codex, since Claude wrote most of it), R-05 (independent review — best done by
+**Next agent should (Codex):** R-05 — review Claude's commits `cf1ca0e..HEAD`, especially the RT-S1 fix in
+  `runtime.accept`, the F-3 fix in `record_gate.capture`, `record_gate.red_team`, `migration.py` and `relay/turn.py`;
+  then R-16 — red-team Claude's code following `.migration/workflows/red-team.md` (you report findings to yourself as
+  the relay's acting lead: write the exploit test first, log the finding here, then fix); then R-07 (PostgreSQL
+  parity, podman is installed). Then pause the relay if only owner decisions (P-1…P-4) remain. (independent review — best done by
   Codex, since Claude wrote most of the code), R-06, R-07, R-11.

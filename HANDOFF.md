@@ -86,7 +86,7 @@ IDs can change after a restart: confirm with `/home/jolupa/.config/orca/linux-or
 
 | Agent | 5-hour window | Weekly | Checked |
 | --- | --- | --- | --- |
-| Claude | 45%, resets Sat 28 Nov 15:19 | 85%, resets Thu 03 Dec 08:59 | 2026-11-28 14:03 via `turn.py status` |
+| Claude | 68%, resets Sat 28 Nov 15:19 | 88%, resets Thu 03 Dec 08:59 | 2026-11-28 14:23 via `turn.py status` |
 | Codex | 100%, resets Sat 28 Nov 15:33 | 35%, resets Fri 04 Dec 23:43 | same |
 
 ## 6. Snapshot (keep this short; details live in relay/)
