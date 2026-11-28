@@ -7,9 +7,11 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import turn  # noqa: E402
 
-OK = {"session": 40, "weekly": 50, "resets": {}}
-OUT = {"session": 100, "weekly": 50, "resets": {}}
-WEEK_OUT = {"session": 0, "weekly": 97, "resets": {}}
+HOUR = 3600 * 1000
+OK = {"session": 40, "weekly": 50, "resets": {}, "session_reset_in_ms": 2 * HOUR}
+OUT = {"session": 100, "weekly": 50, "resets": {}, "session_reset_in_ms": 4 * HOUR}
+SOON = {"session": 100, "weekly": 50, "resets": {}, "session_reset_in_ms": HOUR // 2}
+WEEK_OUT = {"session": 0, "weekly": 97, "resets": {}, "session_reset_in_ms": 0}
 
 
 def decide(agent, holder, status, claude, codex, busy=None):
@@ -25,6 +27,10 @@ class DecideTest(unittest.TestCase):
     def test_rate_limited_holder_is_replaced_by_agent_with_usage(self):
         self.assertTrue(decide("claude", "codex", "waiting", OK, OUT))
         self.assertFalse(decide("codex", "codex", "waiting", OK, OUT))
+
+    def test_holder_resetting_soon_is_awaited_not_replaced(self):
+        """Do not spend the other agent's usage when the holder's 5-hour window reopens within two hours."""
+        self.assertFalse(decide("claude", "codex", "waiting", OK, SOON))
 
     def test_weekly_exhaustion_hands_work_to_the_other(self):
         self.assertTrue(decide("codex", "claude", "waiting", WEEK_OUT, OK))

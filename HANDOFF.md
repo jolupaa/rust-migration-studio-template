@@ -43,8 +43,10 @@ IDs can change after a restart: confirm with `/home/jolupa/.config/orca/linux-or
    from the files alone, with no chat history.
 4. **Hand off before you run out.** After every commit run `python3 relay/turn.py should-handoff <you>`. When it
    prints `HAND OFF NOW` (5-hour window ≥ 90% or weekly ≥ 95%), run the handoff checklist below.
-5. **Weekly limits.** If the agent holding the turn has no usage, the other agent takes over as soon as it has some;
-   when both are out, whichever resets sooner resumes first. `relay/turn.py` and the automations enforce this.
+5. **Weekly limits.** If the agent holding the turn has no usage, the other agent takes over as soon as it has some —
+   unless the holder's weekly window is unspent and its 5-hour window reopens within two hours, in which case the relay
+   waits for it (no point spending the other agent's usage for a short gap). When both are out, whichever resets sooner
+   resumes first. `relay/turn.py` and the automations enforce this.
 
 ## 4. How the relay runs itself
 

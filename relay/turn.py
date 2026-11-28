@@ -13,8 +13,9 @@
 Usage comes from `orca account list --json` (result.rateLimits.<agent>.session / .weekly, usedPercent and resetsAt
 in epoch milliseconds). A window whose resetsAt has passed counts as reset. Thresholds: hand off at 90% of the
 5-hour window or 95% of the weekly window. Precheck rule: never launch while a relay agent is working or the relay is
-paused/done; the turn holder runs when it has usage; the other agent takes over when the holder has none and it does
-(so when both are out, whichever resets first resumes first).
+paused/done; the turn holder runs when it has usage; the other agent takes over when the holder has none and it does, unless the holder's weekly window
+is unspent and its 5-hour window reopens within two hours (then the relay waits for the holder). When both are out,
+whichever resets first resumes first.
 """
 import json
 import os
@@ -28,6 +29,8 @@ STATE = ROOT / "relay/STATE.json"
 ORCA = os.environ.get("ORCA_CLI_COMMAND") or "/home/jolupa/.config/orca/linux-orca-cli-shim/orca"
 AGENTS = ("claude", "codex")
 LIMITS = {"session": 90, "weekly": 95}
+# Take over from a rate-limited holder only if its weekly window is spent or its 5-hour window reopens later than this.
+TAKEOVER_AFTER_MS = 2 * 3600 * 1000
 # Known long-lived chats of each agent (they may change after an Orca restart).
 CHATS = {"27075309-4b8f-41a9-95d5-6d2ff4310b1e", "e3ba402b-fd0e-4ae5-bd0e-19ed7fd11deb"}
 
@@ -72,6 +75,8 @@ def usage():
             reset = data.get("resetsAt")
             entry[window] = 0 if reset and reset < now else data.get("usedPercent", 0)
             entry["resets"][window] = time.strftime("%a %d %b %H:%M", time.localtime(reset / 1000)) if reset else None
+            if window == "session":
+                entry["session_reset_in_ms"] = max(0, reset - now) if reset else 0
         report[agent] = entry
     return report
 
@@ -99,6 +104,11 @@ def decide(agent, state, report):
     if agent == holder:
         return (available(report[agent]), f"{agent} holds the turn; usage {report[agent]}")
     if not available(report[holder]) and available(report[agent]):
+        entry = report[holder]
+        waiting = (entry is not None and entry["weekly"] < LIMITS["weekly"]
+                   and entry.get("session_reset_in_ms", 0) <= TAKEOVER_AFTER_MS)
+        if waiting:
+            return False, f"{holder} holds the turn; its 5-hour window reopens soon, so {agent} waits"
         return True, f"{holder} holds the turn but has no usage; {agent} takes over"
     return False, f"turn belongs to {holder}"
 
