@@ -117,3 +117,21 @@ window was full until 15:33, so no mail was sent; the `Rust relay - codex` autom
   the relay's acting lead: write the exploit test first, log the finding here, then fix); then R-07 (PostgreSQL
   parity, podman is installed). Then pause the relay if only owner decisions (P-1…P-4) remain. (independent review — best done by
   Codex, since Claude wrote most of the code), R-06, R-07, R-11.
+
+## S3 · Codex · 2026-11-28 15:36–~15:50 (reconstructed by Claude in S4)
+**Started from:** `4f6c316` · **Ended at:** no commit, no log entry · **Why it ended:** not recorded; at 15:55 Codex's
+5-hour window was at 100% (resets 20:34), so most likely a usage limit.
+**Did (from the uncommitted diff):** rewrote the red-team role, protocol, workflow, both red-team skills, the
+`redteam-planted` eval prompt, `docs/SECURITY.md`, `CHANGELOG.md`, `README.md` and `docs/MIGRATION_GUIDE.md` from
+"attack isolated instances, prove each hole with an exploit test, re-attack after the fix" to "independent defensive
+source review, no exploit development", and loosened `test_red_team_reports_to_director_and_fixes_through_review` to
+match. Tests still passed (62), because `record_gate.red_team` was not touched.
+**Left half-done:** the rewrite itself; R-05 and R-16 were not started.
+
+## S4 · Claude · 2026-11-28 15:55–
+**Started from:** `4f6c316` + Codex's uncommitted S3 diff
+**Did:**
+- Did not commit Codex's S3 rewrite (decision A-16): it reverses owner decision O-6 without an owner answer, and its
+  protocol/workflow text described a gate (`review evidence`, `control evidence`) that `record_gate.red_team` does not
+  check, while dropping the exploit-suite check it does make. Saved it as `relay/parked/codex-s3-redteam-rewrite.patch`,
+  restored the committed files and applied its two correct README facts (21 skills; the pilot also measured wasm32).

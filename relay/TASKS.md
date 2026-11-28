@@ -125,7 +125,7 @@ P-4 budget): run the red-team agent against the fixture and score recall and fal
 **Done when:** the offline case passes in `eval --offline`; the live run is recorded or left pending P-4.
 
 ### R-16 · Red-team the studio itself
-**Status:** Ready — must be run by an agent that did not write the code under attack. Claude attacked Codex's acceptance path and found RT-S1 (see relay/LOG.md); Codex should attack Claude's code (`migration.py`, `runtime.resume`/`accept`, `record_gate.red_team`, `relay/turn.py`) and re-attack the RT-S1 fix
+**Status:** Ready — must be run by an agent that did not write the code under attack. Claude attacked Codex's acceptance path and found RT-S1 (see relay/LOG.md); Codex should attack Claude's code (`migration.py`, `runtime.resume`/`accept`, `record_gate.red_team`, `relay/turn.py`) and re-attack the RT-S1 fix. Codex's S3 session started rewriting the red-team role instead (parked, see A-16). If Codex will not run offensive tests against Claude's code, it records that in relay/LOG.md and adds a Pending owner question in relay/DECISIONS.md (who runs R-16); it does not change the role
 **Why:** the installer, records and Orca adapter handle untrusted repositories; they are an attack surface too.
 **Steps:** follow `.migration/workflows/red-team.md` against this template: path traversal and symlink tricks in the
 installer, malicious `migration-project/` records, forged evidence receipts and acceptance reports, prompt-injection

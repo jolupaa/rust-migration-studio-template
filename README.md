@@ -10,7 +10,7 @@ Native/Expo + Express.js + Next.js. The default target is a shared Rust core, Ax
 Compose (`.migration/profiles/`).
 
 > **Status: 0.1.0, pre-release.** The installer, records, gates, runtime adapter and evaluations are tested; the pilot
-> has run for the Linux backend and Chromium web only. See [Limitations](#limitations).
+> has run for the Linux backend, Chromium web and a wasm32 shared crate. See [Limitations](#limitations).
 
 ## Quick start
 
@@ -49,7 +49,7 @@ Then describe the migration to the director in Orca. Every command prints JSON a
 ## Layout
 
 ```text
-.migration/   team.yaml, settings.yaml, agents/, protocols/, workflows/, skills/ (19), profiles/, schemas/,
+.migration/   team.yaml, settings.yaml, agents/, protocols/, workflows/, skills/ (21), profiles/, schemas/,
               templates/, integrations/, scripts/migration.py, tests/
 evals/        cases/, fixtures/, runner/, results/
 docs/         installation, usage, customization, orchestration, migration guide, verification, security, updating

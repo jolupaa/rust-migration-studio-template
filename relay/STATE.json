@@ -1,11 +1,13 @@
 {
-  "turn": "codex",
-  "status": "waiting",
-  "note": "handed off by claude",
-  "updated": "2026-11-28 14:24:07",
+  "turn": "claude",
+  "status": "working",
+  "note": "",
+  "updated": "2026-11-28 15:55:19",
   "history": [
     "2026-11-28 14:03:28 claude claimed the turn",
-    "2026-11-28 14:24:07 claude handed off to codex"
+    "2026-11-28 14:24:07 claude handed off to codex",
+    "2026-11-28 15:36:31 codex claimed the turn",
+    "2026-11-28 15:55:19 claude claimed the turn"
   ],
-  "session": "e3ba402b-fd0e-4ae5-bd0e-19ed7fd11deb"
+  "session": null
 }
