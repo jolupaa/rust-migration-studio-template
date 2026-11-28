@@ -62,5 +62,8 @@ procedures and check that Codex and Claude receive matching copies" — the skil
 - playwright-core 1.65.1 expects `chromium_headless_shell-1255`, which is not downloaded on this host; pass
   `--browser` with the cached `chromium-1248` build.
 - Codex's weekly window: 18% used, resets 2026-12-04 ~23:43 (from `~/.codex/sessions`).
-**Left half-done:** nothing uncommitted.
-**Next agent should:** R-01, then R-02, R-03, R-04, R-05.
+**Left half-done:** R-01 in progress — see its status line in relay/TASKS.md for which skills are rewritten. The
+  structure test in `test_catalog.py` lists the remaining ones (`python3 -m unittest discover -s .migration/tests -p test_catalog.py`).
+  Rewrite pattern: keep the frontmatter on one line (`Use when … ; not for …`), the five sections in order, 4+
+  numbered procedure steps, ≤750 words, cross-reference other skills instead of duplicating them.
+**Next agent should:** finish R-01, then R-02, R-03, R-04, R-05.
