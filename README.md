@@ -58,7 +58,6 @@ canonical skill source, and bounded blocks in `AGENTS.md`, `CLAUDE.md` and `.git
 
 ## Limitations
 
-- The six role profiles and eight protocols are short today; their expansion is in progress.
 - Verified on Linux x86_64 only. The pilot ran the Linux Axum backend and Chromium SSR web; iOS, Android, WASM CSR and
   PostgreSQL have not run (`evals/results/pilot-2026-11-28.json`).
 - The Orca adapter is tested against a recorded double of Orca 1.4.278. A live worker dispatch has not been exercised

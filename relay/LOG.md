@@ -70,5 +70,9 @@ procedures and check that Codex and Claude receive matching copies" — the skil
   1c27d0b6… and `Rust relay - claude` 6409ff19…, every 20 min with a precheck). Found that `orca account list --json`
   reports live usage for both agents (Claude 45%/85% weekly, Codex 100% 5-hour at 14:03).
 - R-02 done: `test_workflows.py` first (11 failures), then rewrote all 11 workflows; 50 tests pass.
+- R-03 done: `test_roles_protocols.py` first (15 failures); restructured six roles (specialties from §3, model guidance,
+  §6 completion report) and eight protocols (Rules + Enforced by, each claim checked against the code; precedence in
+  delegation.md). 54 tests pass.
 **Left half-done:** nothing uncommitted.
-**Next agent should:** R-03 (roles and protocols; same test-first pattern), then R-04, R-05, R-06, R-07, R-11.
+**Next agent should:** R-04 (dogfood the CLI on the catalog fixture), then R-05 (independent review — best done by
+  Codex, since Claude wrote most of the code), R-06, R-07, R-11.
