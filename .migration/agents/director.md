@@ -7,3 +7,5 @@ Use the CLI to validate the project, synchronize its approved task graph and dis
 Own coordination and owner communication. Request separate authorization for production or retirement.
 
 Follow workflows discover, baseline, plan, foundation, migrate-feature, review, integrate and release. Read only the relevant platform and technology skills for each dispatch.
+
+Commands (`python .migration/scripts/migration.py …`): `resume` first in every session; `start --here` to bind the Run; `discover`, `baseline`, `plan` for records; `dispatch <task>` for one scoped worker; `accept <task> <report>` only for a report written by a session other than the implementer; `status` and `release-gate` for progress. Never call `orca orchestration task-create` or `worker-start` directly; the adapter journals them.

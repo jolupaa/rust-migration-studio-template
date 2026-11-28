@@ -33,22 +33,25 @@ Updated 2026-11-28 by Claude.
 - Codex and three of its worker subagents built the foundation in parallel worktrees (`/tmp/ridge-orca-runtime`,
   `/tmp/ridge-records`, `/tmp/ridge-evals-2811`). Claude consolidated those into this worktree (commit `3a50b29`).
   The `/tmp` worktrees are now redundant copies and can be removed with `git worktree remove` once no longer needed.
-- Test suite: `python3 -m unittest discover -s .migration/tests` — all tests pass as of the latest commit.
-- Fixed: the runtime test double lacked `orca agent list`, so 5 runtime tests failed; added it, plus two negative tests
-  for director identity.
+- Test suite: `python3 .migration/scripts/migration.py test` (46 tests, all pass at `2064dea`).
+- Done by Claude: runtime test double fix; `migration.py` CLI (all spec commands); `runtime.resume` and
+  `runtime.accept`; end-to-end CLI install/update test; `.gitignore` fix (the `target/` rule had excluded
+  `.migration/profiles/target/`); the six record templates; first live pilot
+  (`evals/results/pilot-2026-11-28.json`: Linux backend and Chromium SSR web passed; iOS/Android/WASM/PostgreSQL
+  not run).
+- Verified live: `validate --online` resolves real Codex models from `codex app-server model/list`; `eval --offline`
+  accepts every reference case and rejects every regression.
+- Pilot reproduction: `cargo build --locked` in `evals/fixtures/catalog/replacement`, then
+  `python3 evals/runner/pilot.py --browser ~/.cache/ms-playwright/chromium-1248/chrome-linux64/chrome`
+  (playwright-core 1.65.1 wants chromium_headless_shell-1255, which is not downloaded on this host).
 
 ## Next steps
 
 Tracked against `docs/IMPLEMENTATION.md` milestones and spec section 13 acceptance criteria.
 
-1. **`migration.py` CLI** (missing; referenced by `AGENTS.md`, `orca.yaml` and `distribution.release`). Wire install,
-   update, doctor, setup, validate, start, status, resume, dispatch, test, eval and the records commands.
-2. **`resume`** in `runtime.py`: reconcile the journal with live Orca Runs/tasks/workers, Git HEAD and evidence; never
-   report a lost worker as complete.
-3. Templates listed in the spec (task-contract.json, feature-spec.md, parity-matrix.json, verification-report.md,
-   decision-record.md, release-checklist.md), `.migration/integrations/orca/`, README, CHANGELOG and
+1. README, CHANGELOG, `evals/README.md`, `.migration/integrations/orca/README.md` and
    `docs/{INSTALLATION,USAGE,CUSTOMIZATION,ORCHESTRATION,MIGRATION_GUIDE,VERIFICATION,SECURITY,UPDATING}.md`.
-4. `.github/workflows/ci.yml` running the public commands.
-5. Pilot (`evals/runner/pilot.py`, catalog fixture): build the Rust replacement, run legacy/new comparison, record
-   exactly which platforms ran.
-6. Release prep: clean-checkout install/upgrade test, verification report, limitations.
+2. `.github/workflows/ci.yml` running the public commands offline.
+3. Live Orca smoke test of the director path (`start --here`, `resume`) against the real runtime. Dispatching workers
+   spends model usage, so ask the owner before running a live worker.
+4. Release prep: verification report (`docs/VERIFICATION_REPORT.md`) and remaining limitations.
