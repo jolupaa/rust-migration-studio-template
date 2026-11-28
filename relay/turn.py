@@ -4,7 +4,9 @@
   python3 relay/turn.py status                 # whose turn, both agents' usage, who may work now
   python3 relay/turn.py claim <agent>          # start of a session: take the turn
   python3 relay/turn.py should-handoff <agent> # exit 0 = hand off now (usage at threshold), 1 = keep working
-  python3 relay/turn.py handoff <from> <to>    # end of a session: give the turn to the other agent
+  python3 relay/turn.py handoff <from> <to> [--exclusive]  # end of a session: give the turn to the other agent;
+                                             # --exclusive: the remaining work is only for <to> (e.g. independent
+                                             # review of <from>'s code), so <from> never takes over; claim clears it
   python3 relay/turn.py pause "<reason>"       # stop the relay (waiting for the owner); automations skip
   python3 relay/turn.py resume                 # re-enable after a pause
   python3 relay/turn.py done                   # all work finished; automations skip forever
@@ -14,8 +16,9 @@ Usage comes from `orca account list --json` (result.rateLimits.<agent>.session /
 in epoch milliseconds). A window whose resetsAt has passed counts as reset. Thresholds: hand off at 90% of the
 5-hour window or 95% of the weekly window. Precheck rule: never launch while a relay agent is working or the relay is
 paused/done; the turn holder runs when it has usage; the other agent takes over when the holder has none and it does, unless the holder's weekly window
-is unspent and its 5-hour window reopens within two hours (then the relay waits for the holder). When both are out,
-whichever resets first resumes first.
+is unspent and its 5-hour window reopens within two hours (then the relay waits for the holder), or the handoff was
+--exclusive (then only the holder can do the work, so nobody else launches). When both are out, whichever resets
+first resumes first.
 """
 import json
 import os
@@ -103,6 +106,8 @@ def decide(agent, state, report):
     holder = state["turn"]
     if agent == holder:
         return (available(report[agent]), f"{agent} holds the turn; usage {report[agent]}")
+    if state.get("exclusive"):
+        return False, f"the remaining work is reserved for {holder} (exclusive handoff); {agent} does not take over"
     if not available(report[holder]) and available(report[agent]):
         entry = report[holder]
         waiting = (entry is not None and entry["weekly"] < LIMITS["weekly"]
@@ -136,15 +141,18 @@ def main(argv):
         print(("HAND OFF NOW " if hand else "KEEP WORKING ") + json.dumps(entry))
         return 0 if hand else 1
     if command == "claim":
-        state.update(turn=rest[0], status="working", note="", session=os.environ.get("ORCA_AGENT_SESSION_ID"))
+        state.update(turn=rest[0], status="working", note="", exclusive=False,
+                     session=os.environ.get("ORCA_AGENT_SESSION_ID"))
         save(state, f"{rest[0]} claimed the turn")
     elif command == "handoff":
         source, target = rest[0], rest[1]
         if state["turn"] != source:
             print(f"Refused: the turn belongs to {state['turn']}, not {source}.")
             return 1
-        state.update(turn=target, status="waiting", note=f"handed off by {source}")
-        save(state, f"{source} handed off to {target}")
+        exclusive = "--exclusive" in rest[2:]
+        state.update(turn=target, status="waiting", exclusive=exclusive,
+                     note=f"handed off by {source}" + (" (exclusive)" if exclusive else ""))
+        save(state, f"{source} handed off to {target}" + (" (exclusive)" if exclusive else ""))
     elif command == "pause":
         state.update(status="paused", note=" ".join(rest) or "paused")
         save(state, f"paused: {state['note']}")

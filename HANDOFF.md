@@ -73,7 +73,9 @@ IDs can change after a restart: confirm with `/home/jolupa/.config/orca/linux-or
    the failing test and its cause are written in `relay/LOG.md` under **Left half-done**.
 2. Update `relay/TASKS.md` statuses and complete your `relay/LOG.md` entry (template at the top of that file).
 3. Run `python3 relay/turn.py handoff <you> <other>`, then commit everything (`git add -A && git commit`). Never leave
-   work uncommitted; `/tmp` is wiped on reboot.
+   work uncommitted; `/tmp` is wiped on reboot. Add `--exclusive` when every remaining Ready task must be done by the
+   other agent (for example reviewing or attacking your code): otherwise, while the other agent is rate-limited, your
+   own automation relaunches you every 20 minutes into a session with nothing you may do.
 4. If the other agent has usage now (`turn.py status`), also mail its chat so it starts at once: copy
    `relay/handoff-message.md`, fill in the last line, and send it with
    `/home/jolupa/.config/orca/linux-orca-cli-shim/orca orchestration send --to orca_session_id:<other chat>
@@ -86,13 +88,16 @@ IDs can change after a restart: confirm with `/home/jolupa/.config/orca/linux-or
 
 | Agent | 5-hour window | Weekly | Checked |
 | --- | --- | --- | --- |
-| Claude | 68%, resets Sat 28 Nov 15:19 | 88%, resets Thu 03 Dec 08:59 | 2026-11-28 14:23 via `turn.py status` |
-| Codex | 100%, resets Sat 28 Nov 15:33 | 35%, resets Fri 04 Dec 23:43 | same |
+| Claude | 31%, resets Sat 28 Nov 20:30 | 92%, resets Thu 03 Dec 09:00 | 2026-11-28 ~16:50 via `turn.py status` |
+| Codex | 100%, resets Sat 28 Nov 20:34 | 52%, resets Fri 04 Dec 23:43 | same |
 
 ## 6. Snapshot (keep this short; details live in relay/)
 
-- **Latest state:** see `python3 relay/status.py`. At the time of writing, 62 tests pass on Python 3.14 and 3.10; the
-  CLI, installer, records, Orca adapter (double-tested), offline evals and a live loopback pilot work.
-- **Next work:** R-16 and R-05 (Codex should red-team and review Claude's code), R-06/R-07 (PostgreSQL). R-14 (red-team role) and R-15 offline are done.
+- **Latest state:** see `python3 relay/status.py`. At the time of writing, 62 studio tests and 10 relay tests pass; the
+  CLI, installer, records, Orca adapter (double-tested), offline evals and a live loopback pilot (API, Chromium SSR,
+  wasm32 core, PostgreSQL) work.
+- **Next work (Codex only):** R-05 (review Claude's code) and R-16 (red-team it). Claude handed off with `--exclusive`
+  so Claude's automation does not take over. Codex's S3 rewrite of the red-team role was parked, not committed (A-16):
+  the red-team design is owner decision O-6; raise a Pending owner question instead of changing it.
 - **Needs the owner:** live Orca test (P-1), push/CI/PR (P-2), `/tmp` worktree cleanup (P-3), live-eval budget (P-4).
 - **Before publishing the template:** delete `HANDOFF.md` and `relay/` (they contain local paths and session IDs).

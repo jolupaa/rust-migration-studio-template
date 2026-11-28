@@ -1,6 +1,7 @@
 """Decision table for the relay precheck. Run: python3 -m unittest relay/test_turn.py (from the repo root)."""
 from pathlib import Path
 import sys
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -47,6 +48,25 @@ class DecideTest(unittest.TestCase):
     def test_unknown_usage_counts_as_unavailable(self):
         self.assertFalse(decide("codex", "codex", "waiting", OK, None))
         self.assertTrue(decide("claude", "codex", "waiting", OK, None))
+
+    def test_exclusive_handoff_is_never_taken_over(self):
+        """Work only the holder may do (review or attack of the other agent's code) waits for the holder."""
+        state = {"turn": "codex", "status": "waiting", "exclusive": True}
+        with patch.object(turn, "relay_agent_working", return_value=None):
+            self.assertFalse(turn.decide("claude", state, {"claude": OK, "codex": OUT})[0])
+            self.assertFalse(turn.decide("claude", state, {"claude": OK, "codex": None})[0])
+            self.assertTrue(turn.decide("codex", state, {"claude": OK, "codex": OK})[0])
+
+    def test_exclusive_flag_is_set_by_handoff_and_cleared_by_claim(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(turn, "STATE", Path(tmp) / "STATE.json"), \
+                patch("builtins.print"):
+            turn.main(["claim", "claude"])
+            turn.main(["handoff", "claude", "codex", "--exclusive"])
+            self.assertTrue(turn.load()["exclusive"])
+            turn.main(["claim", "codex"])
+            self.assertFalse(turn.load()["exclusive"])
+            turn.main(["handoff", "codex", "claude"])
+            self.assertFalse(turn.load()["exclusive"])
 
     def test_thresholds(self):
         self.assertTrue(turn.available({"session": 89, "weekly": 94}))

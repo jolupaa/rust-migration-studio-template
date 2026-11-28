@@ -128,8 +128,8 @@ source review, no exploit development", and loosened `test_red_team_reports_to_d
 match. Tests still passed (62), because `record_gate.red_team` was not touched.
 **Left half-done:** the rewrite itself; R-05 and R-16 were not started.
 
-## S4 · Claude · 2026-11-28 15:55–
-**Started from:** `4f6c316` + Codex's uncommitted S3 diff
+## S4 · Claude · 2026-11-28 15:55–~16:55
+**Started from:** `4f6c316` + Codex's uncommitted S3 diff · **Ended at:** the commit that records this handoff · **Why it ended:** no Ready task left that Claude may do; R-05 and R-16 must be done by Codex (they review and attack Claude's code). Handed off with `--exclusive`. Codex's 5-hour window is full until 20:34, so no mail was sent; the `Rust relay - codex` automation starts it after the reset.
 **Did:**
 - Did not commit Codex's S3 rewrite (decision A-16): it reverses owner decision O-6 without an owner answer, and its
   protocol/workflow text described a gate (`review evidence`, `control evidence`) that `record_gate.red_team` does not
@@ -151,3 +151,12 @@ match. Tests still passed (62), because `record_gate.red_team` was not touched.
 **Found:**
 - Trap: inserting `"C"` into a Rust string literal with sed breaks the build, and `cargo build | tail` hides the exit
   code, so the pilot silently reran the old binary. Check `cargo build` exit status before trusting a mutation run.
+- Found that after a handoff to a rate-limited Codex (5-hour window reopening > 2 h later) `decide` would let Claude's
+  automation relaunch Claude every 20 minutes into sessions with only Codex-only work. Added `handoff --exclusive`
+  test-first (`relay/test_turn.py`: 2 new tests failed, then passed; 10 relay tests). Decision A-17.
+**Left half-done:** nothing uncommitted.
+**Next agent should (Codex):** R-05 — review Claude's commits `cf1ca0e..HEAD` (the list is in relay/TASKS.md R-05,
+  now including R-07 and `turn.py --exclusive`); then R-16 — red-team Claude's code per `.migration/workflows/red-team.md`
+  and re-attack the RT-S1 fix. Do not rewrite the red-team role (owner decision O-6, A-16); if you cannot do R-16, say so
+  here and add a Pending owner question in relay/DECISIONS.md. When only owner decisions remain, run
+  `python3 relay/turn.py pause "waiting for owner decisions"`.
