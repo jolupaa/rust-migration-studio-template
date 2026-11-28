@@ -1,3 +1,5 @@
+mod products;
+
 use axum::{Json, Router, extract::RawQuery, http::StatusCode, response::Html, routing::get};
 use leptos::prelude::*;
 use catalog_domain::Item;
@@ -57,12 +59,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         env::var("PORT_FILE")?,
         listener.local_addr()?.port().to_string(),
     )?;
-    axum::serve(
-        listener,
-        Router::new()
-            .route("/api/items", get(items))
-            .route("/", get(page)),
-    )
-    .await?;
+    let mut app = Router::new()
+        .route("/api/items", get(items))
+        .route("/", get(page));
+    if let Ok(url) = env::var("DATABASE_URL") {
+        app = app.merge(products::routes(sqlx::PgPool::connect_lazy(&url)?));
+    }
+    axum::serve(listener, app).await?;
     Ok(())
 }

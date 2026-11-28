@@ -135,3 +135,19 @@ match. Tests still passed (62), because `record_gate.red_team` was not touched.
   protocol/workflow text described a gate (`review evidence`, `control evidence`) that `record_gate.red_team` does not
   check, while dropping the exploit-suite check it does make. Saved it as `relay/parked/codex-s3-redteam-rewrite.patch`,
   restored the committed files and applied its two correct README facts (21 skills; the pilot also measured wasm32).
+- R-07 done test-first. RED: added `DB_EXPECTED` (11 ordered cases) and a `postgres()` container helper to
+  `evals/runner/pilot.py`; the pilot failed at `page-1` on the legacy app (404). Added `legacy/products.cjs` (`pg`
+  8.23.1, exact pin) → legacy passed all 11, replacement failed (404). Added `replacement/src/products.rs` (SQLx 0.8.6,
+  `default-features = false`, `runtime-tokio` + `postgres`) → pilot exit 0, `postgresql: passed`. Mutation check:
+  `ORDER BY name COLLATE "C"` in the replacement makes the pilot fail at `page-1`; reverted.
+  Design points: shared `evals/fixtures/catalog/db/schema.sql`; one database per app in one container, created with
+  ICU `und` collation; `integer` ids (node-postgres turns `bigint` into strings); duplicates detected by SQLSTATE 23505,
+  never a pre-check, so identity gaps match (case `batch-creates` expects id 9); password random, passed to the
+  container by env name, never in argv or the result file. CI pilot step uses `--container-engine docker`.
+**Verified:**
+- `python3 evals/runner/pilot.py --browser ~/.cache/ms-playwright/chromium-1248/chrome-linux64/chrome` → exit 0; all
+  of linux-backend, chromium-ssr-web, wasm32-shared-core, postgresql `passed`; no container left (`podman ps -a`).
+- `migration.py test` → 62 tests OK. `cargo test --workspace` (replacement) → 2 passed; `cargo clippy` → no warnings.
+**Found:**
+- Trap: inserting `"C"` into a Rust string literal with sed breaks the build, and `cargo build | tail` hides the exit
+  code, so the pilot silently reran the old binary. Check `cargo build` exit status before trusting a mutation run.

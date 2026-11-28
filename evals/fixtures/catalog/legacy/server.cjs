@@ -11,6 +11,9 @@ async function main() {
     const result = search(req.query.category);
     res.status(result.status).json(result.body);
   });
+  if (process.env.DATABASE_URL) {
+    app.use('/api/products', require('./products.cjs').products(process.env.DATABASE_URL));
+  }
   const render = web.getRequestHandler();
   app.use((req, res) => render(req, res));
   const server = app.listen(0, '127.0.0.1', () => {

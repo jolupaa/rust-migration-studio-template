@@ -10,7 +10,7 @@ Native/Expo + Express.js + Next.js. The default target is a shared Rust core, Ax
 Compose (`.migration/profiles/`).
 
 > **Status: 0.1.0, pre-release.** The installer, records, gates, runtime adapter and evaluations are tested; the pilot
-> has run for the Linux backend, Chromium web and a wasm32 shared crate. See [Limitations](#limitations).
+> has run for the Linux backend, Chromium web, a wasm32 shared crate and PostgreSQL. See [Limitations](#limitations).
 
 ## Quick start
 
@@ -60,8 +60,9 @@ canonical skill source, and bounded blocks in `AGENTS.md`, `CLAUDE.md` and `.git
 
 ## Limitations
 
-- Verified on Linux x86_64 only. The pilot ran the Linux Axum backend, Chromium SSR web and a wasm32 shared-core check;
-  iOS, Android, a WASM CSR app and PostgreSQL have not run (`evals/results/pilot-2026-11-28-wasm.json`).
+- Verified on Linux x86_64 only. The pilot ran the Linux Axum backend, Chromium SSR web, a wasm32 shared-core check
+  and PostgreSQL parity for one CRUD slice; iOS, Android and a WASM CSR app have not run
+  (`evals/results/pilot-2026-11-28-postgres.json`).
 - The Orca adapter is tested against a recorded double of Orca 1.4.278. A live worker dispatch has not been exercised
   end to end, because it spends model usage and needs owner approval.
 - Live model evaluations (`eval --live`) are implemented but have not been run; no benchmark results are claimed.

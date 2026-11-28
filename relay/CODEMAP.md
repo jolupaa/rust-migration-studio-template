@@ -88,5 +88,9 @@ Orca state.
 - `runtime.locked()` requires the root to be the Git toplevel and `.migration/state/` to be git-ignored.
 - Pilot needs `npm ci` + `npm run build` in `evals/fixtures/catalog/legacy`, `cargo build --locked` in `replacement`,
   `npm ci` in `evals/runner`, and a Chromium (`--browser`). `node_modules/`, `.next/`, `target/` are ignored.
+- Pilot PostgreSQL (R-07): podman (else docker) runs `postgres` 17.12 pinned by digest in `pilot.py`; both apps mount
+  `/api/products` only when `DATABASE_URL` is set. Ids are `integer` because node-postgres returns `bigint` as a
+  string. Databases use ICU `und` collation so order does not depend on the image's glibc. In a Rust string literal the
+  collation is `COLLATE \"C\"` (escape the quotes).
 - Orca CLI: use `$ORCA_CLI_COMMAND` or `/home/jolupa/.config/orca/linux-orca-cli-shim/orca`; never bare `orca` on
   Linux outside Orca terminals (it can start the GNOME screen reader).

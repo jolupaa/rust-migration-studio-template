@@ -17,4 +17,4 @@ First pre-release of the studio.
 - Red team (`redteam` role, `adversarial-security-testing` and `exploit-regression-tests` skills, `red-team` workflow
   and rules of engagement): attacks isolated instances, reports each exploit to the director, who has the owning role
   fix it; the release gate requires a red-team campaign at the integrated commit with no open critical/high finding.
-- Evaluation suite: eleven deterministic offline cases (including a planted-vulnerability red-team case), an opt-in budgeted live comparison runner and a loopback pilot.
+- Evaluation suite: eleven deterministic offline cases (including a planted-vulnerability red-team case), an opt-in budgeted live comparison runner and a loopback pilot (API, Chromium SSR, wasm32 shared core, and PostgreSQL parity in a disposable container).

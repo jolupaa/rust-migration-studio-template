@@ -14,7 +14,8 @@ commit that adds this file.
 | Configuration, skills, records | `migration.py validate` | pass |
 | Live model catalog validation | `migration.py validate --online` | pass; six Codex roles resolved via `codex app-server model/list` |
 | Offline evaluation | `migration.py eval --offline` | 11/11 cases accept the reference and reject the regression |
-| Loopback pilot | `python3 evals/runner/pilot.py --browser <chromium>` | pass: 5 API contract cases, 5 Chromium journeys, wasm32 shared-core check (`evals/results/pilot-2026-11-28-wasm.json`) |
+| Loopback pilot | `python3 evals/runner/pilot.py --browser <chromium>` | pass: 5 API contract cases, 5 Chromium journeys, wasm32 shared-core check, 11 PostgreSQL parity cases on podman 6.2.1 with `postgres` 17.12 pinned by digest (`evals/results/pilot-2026-11-28-postgres.json`) |
+| PostgreSQL cases detect divergence | Replacement mutated to `ORDER BY name COLLATE "C"` (byte order), pilot rerun, mutation reverted | pilot fails at `page-1` (`Málaga map` sorted before `apple crate`) |
 | Tool report | `migration.py doctor --scope studio --scope backend --scope web-csr` | ran; reports `trunk` and `wasm32-unknown-unknown` missing on this host |
 
 Adverse and recovery cases covered by the suite include: interrupted install and resume, local edits and damaged
@@ -31,7 +32,6 @@ unapproved spending in live evaluations and critical failures that must not be a
 | iOS (Xcode, simulator, UniFFI Swift bindings) | Xcode is unavailable on Linux. |
 | Android (Gradle, emulator, Kotlin bindings) | Android SDK/NDK paths not configured on this host. |
 | WASM CSR app build | The shared core compiles for wasm32 (measured); no Leptos CSR app exists in the fixture and Trunk is not installed. |
-| PostgreSQL parity | The pilot fixture uses in-memory data; no database container was started. |
 | Live model evaluations (`eval --live`) | Opt-in and budgeted; no budget approved. No benchmark results are claimed. |
 | GitHub Actions workflow | Written (`.github/workflows/ci.yml`) but not yet run on GitHub. |
 | macOS and Windows hosts | Not available. CI covers macOS once pushed; Windows is untested. |
@@ -41,6 +41,8 @@ unapproved spending in live evaluations and critical failures that must not be a
 - Skills, workflows, roles and protocols follow the specification's structure, enforced by `test_catalog.py`,
   `test_workflows.py` and `test_roles_protocols.py`; their guidance has not yet been exercised by a live director run.
 - The pilot's browser step needs a Chromium matching playwright-core 1.65.1 or an explicit `--browser` path.
+- PostgreSQL parity covers one CRUD slice (list, create, batch). It does not cover schema migrations, concurrent
+  transactions or isolation levels; with no podman or docker the pilot reports `postgresql: unmeasured`.
 - The first source profile (React Native/Expo, Express, Next.js) is the only one; other stacks are reported as
   unsupported rather than converted.
 - Three external packs are pinned and were installed for real with checksum verification; other candidates are

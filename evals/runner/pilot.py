@@ -1,10 +1,12 @@
-"""Compare the bundled Express / Next and Axum / Leptos fixtures over loopback."""
+"""Compare the bundled Express / Next and Axum / Leptos fixtures over loopback, and over a disposable PostgreSQL."""
 import argparse
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 import json
 import os
 from pathlib import Path
 import re
+import secrets
+import shutil
 import signal
 import subprocess
 import sys
@@ -28,12 +30,46 @@ EXPECTED = [
     ('duplicate', '?category=wood&category=paper', 400, {'error': 'invalid_category'}),
 ]
 
+# PostgreSQL 17.12 (Debian), pinned by digest so collation and server behaviour cannot drift between runs.
+POSTGRES_IMAGE = 'docker.io/library/postgres@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7'
+SCHEMA = FIXTURE / 'db/schema.sql'
+
+
+def product(id, sku, name, note=None):
+    return {'id': id, 'sku': sku, 'name': name, 'note': note}
+
+
+APPLE, MALAGA = product(2, 'SKU-2', 'apple crate', 'fragile'), product(3, 'SKU-3', 'Málaga map')
+OAK, ZEBRA, INK = product(4, 'SKU-4', 'Oak stamp', 'seasonal'), product(1, 'SKU-1', 'Zebra pen'), product(5, 'SKU-5', 'Ink well')
+QUILL = product(9, 'SKU-9', 'Quill')
+# Run in order against a freshly seeded database per app; later cases see earlier writes. Covers database collation
+# order, null versus omitted fields, offset pagination, input validation, unique-constraint errors and a transaction
+# that must roll back as a whole (the final listing proves nothing partial was stored).
+DB_EXPECTED = [
+    ('page-1', 'GET', '?limit=2', None, 200, {'items': [APPLE, MALAGA], 'next_offset': 2}),
+    ('page-2', 'GET', '?limit=2&offset=2', None, 200, {'items': [OAK, ZEBRA], 'next_offset': None}),
+    ('bad-limit', 'GET', '?limit=abc', None, 400, {'error': 'invalid_page'}),
+    ('limit-too-large', 'GET', '?limit=51', None, 400, {'error': 'invalid_page'}),
+    ('repeated-limit', 'GET', '?limit=1&limit=2', None, 400, {'error': 'invalid_page'}),
+    ('create-omitted-note', 'POST', '', {'sku': 'SKU-5', 'name': 'Ink well'}, 201, INK),
+    ('duplicate-sku', 'POST', '', {'sku': 'SKU-1', 'name': 'Copy'}, 409, {'error': 'duplicate_sku'}),
+    ('missing-name', 'POST', '', {'sku': 'SKU-7'}, 400, {'error': 'invalid_product'}),
+    ('batch-rolls-back', 'POST', '/batch', {'items': [{'sku': 'SKU-8', 'name': 'Brass key'},
+                                                      {'sku': 'SKU-2', 'name': 'Duplicate'}]},
+     409, {'error': 'duplicate_sku'}),
+    # Failed inserts still consume identity values (6, 7, 8): a replacement that pre-checks duplicates gets other ids.
+    ('batch-creates', 'POST', '/batch', {'items': [{'sku': 'SKU-9', 'name': 'Quill', 'note': None}]},
+     201, {'items': [QUILL]}),
+    ('integrity', 'GET', '?limit=50', None, 200,
+     {'items': [APPLE, INK, MALAGA, OAK, QUILL, ZEBRA], 'next_offset': None}),
+]
+
 
 @contextmanager
-def service(command, cwd):
+def service(command, cwd, extra_env=None):
     with tempfile.TemporaryDirectory() as tmp:
         port_file = Path(tmp) / 'port'
-        env = {**os.environ, 'PORT_FILE': str(port_file), 'NEXT_TELEMETRY_DISABLED': '1'}
+        env = {**os.environ, **(extra_env or {}), 'PORT_FILE': str(port_file), 'NEXT_TELEMETRY_DISABLED': '1'}
         # A port file avoids guessing a free port between allocation and bind.
         process = subprocess.Popen(command, cwd=cwd, env=env, stdout=sys.stderr, start_new_session=(os.name == 'posix'))
         try:
@@ -56,6 +92,72 @@ def service(command, cwd):
                 except subprocess.TimeoutExpired:
                     process.kill()
                     process.wait(timeout=5)
+
+
+def container_engine(preferred=None):
+    if preferred and not shutil.which(preferred):
+        raise RuntimeError(f'--container-engine {preferred} is not installed')
+    return next((engine for engine in ([preferred] if preferred else ['podman', 'docker']) if shutil.which(engine)), None)
+
+
+@contextmanager
+def postgres(engine):
+    """Start a throwaway PostgreSQL on loopback; yield a function that creates and seeds one database per app."""
+    password = secrets.token_hex(16)
+    env = {**os.environ, 'POSTGRES_PASSWORD': password}  # passed by name so it never appears in argv
+    started = subprocess.run([engine, 'run', '-d', '--rm', '-e', 'POSTGRES_PASSWORD', '-p', '127.0.0.1::5432',
+                              POSTGRES_IMAGE], env=env, capture_output=True, text=True, timeout=900)
+    if started.returncode:
+        raise RuntimeError(f'{engine} could not start PostgreSQL: {started.stderr.strip()[-300:]}')
+    container = started.stdout.strip()
+    try:
+        until = time.monotonic() + 90
+        # TCP readiness: the image's init-time server listens on the Unix socket only.
+        while subprocess.run([engine, 'exec', container, 'pg_isready', '-q', '-h', '127.0.0.1', '-U', 'postgres'],
+                             capture_output=True, timeout=30).returncode:
+            if time.monotonic() > until:
+                raise RuntimeError('PostgreSQL did not become ready within 90 s')
+            time.sleep(.5)
+        port = subprocess.run([engine, 'port', container, '5432/tcp'], capture_output=True, text=True,
+                              check=True, timeout=30).stdout.splitlines()[0].rsplit(':', 1)[1]
+        psql = [engine, 'exec', '-i', container, 'psql', '-q', '-v', 'ON_ERROR_STOP=1', '-U', 'postgres']
+
+        def database(name):
+            # ICU root collation: the same order on every host, independent of the image's glibc locale data.
+            subprocess.run(psql + ['-c', f"CREATE DATABASE {name} TEMPLATE template0 LOCALE_PROVIDER icu "
+                                         "ICU_LOCALE 'und'"], capture_output=True, check=True, timeout=60)
+            subprocess.run(psql + ['-d', name], input=SCHEMA.read_bytes(), capture_output=True, check=True, timeout=60)
+            return f'postgres://postgres:{password}@127.0.0.1:{port}/{name}'
+        yield database
+    finally:
+        subprocess.run([engine, 'rm', '-f', container], capture_output=True, timeout=60)
+
+
+def call(base, method, path, body=None):
+    data = None if body is None else json.dumps(body).encode()
+    request = urllib.request.Request(base + path, data=data, method=method,
+                                     headers={'Content-Type': 'application/json'} if data else {})
+    try:
+        response = urllib.request.urlopen(request, timeout=10)
+    except urllib.error.HTTPError as error:
+        response = error
+    with response:
+        raw = response.read().decode('utf-8', 'replace')
+        try:
+            body = json.loads(raw)
+        except ValueError:
+            body = raw[:200]  # keep a readable mismatch for HTML error pages
+        return [response.status, response.headers.get_content_type(), body]
+
+
+def check_db(base):
+    outcomes = {}
+    for name, method, suffix, body, status, expected in DB_EXPECTED:
+        observed = call(base, method, '/api/products' + suffix, body)
+        if observed != [status, 'application/json', expected]:
+            raise ValueError(f'database {name} contract mismatch at {base}: {observed!r} != {[status, expected]!r}')
+        outcomes[name] = observed
+    return outcomes
 
 
 def check_api(base):
@@ -93,28 +195,43 @@ def wasm_shared_core():
     return 'passed', 'cargo check -p catalog-domain --target wasm32-unknown-unknown; no server-only dependencies'
 
 
-def run(binary, browser):
-    with service(['node', 'server.cjs'], LEGACY) as old, service([str(binary.resolve())], REPLACEMENT) as new:
+def run(binary, browser, engine=None):
+    engine = container_engine(engine)
+    with ExitStack() as stack:
+        database = stack.enter_context(postgres(engine)) if engine else None
+        old_env = {'DATABASE_URL': database('legacy')} if database else {}
+        new_env = {'DATABASE_URL': database('replacement')} if database else {}
+        old = stack.enter_context(service(['node', 'server.cjs'], LEGACY, old_env))
+        new = stack.enter_context(service([str(binary.resolve())], REPLACEMENT, new_env))
         before, after = check_api(old), check_api(new)
         if before != after:
             raise ValueError('API comparison failed')
+        db_cases, pg, pg_detail = [], 'unmeasured', 'no podman or docker found'
+        if database:
+            db_before, db_after = check_db(old), check_db(new)
+            if db_before != db_after:
+                raise ValueError('database comparison failed')
+            db_cases, pg, pg_detail = list(db_before), 'passed', f'{engine} {POSTGRES_IMAGE}, one seeded database per app'
         command = ['node', str(HERE / 'browser.mjs'), old, new]
         if browser:
             command += [str(browser.resolve())]
         report = json.loads(subprocess.check_output(command, text=True, timeout=70))
         wasm, wasm_detail = wasm_shared_core()
-        return {'kind': 'live-loopback-pilot', 'api_cases': list(before), 'browser': report, 'wasm_detail': wasm_detail,
+        return {'kind': 'live-loopback-pilot', 'api_cases': list(before), 'db_cases': db_cases, 'browser': report,
+                'wasm_detail': wasm_detail, 'postgresql_detail': pg_detail,
                 'platforms': {'linux-backend': 'passed' if sys.platform.startswith('linux') else 'unmeasured',
                               'chromium-ssr-web': 'passed', 'ios': 'unmeasured', 'android': 'unmeasured',
-                              'wasm32-shared-core': wasm, 'wasm-csr-app': 'unmeasured', 'postgresql': 'unmeasured'}}
+                              'wasm32-shared-core': wasm, 'wasm-csr-app': 'unmeasured', 'postgresql': pg}}
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--binary', type=Path, default=REPLACEMENT / 'target/debug/catalog')
     parser.add_argument('--browser', type=Path, help='Optional path to a Chromium executable')
+    parser.add_argument('--container-engine', choices=['podman', 'docker'],
+                        help='Engine for the disposable PostgreSQL (default: podman, else docker; none: unmeasured)')
     args = parser.parse_args()
     try:
-        print(json.dumps(run(args.binary, args.browser), ensure_ascii=False, indent=2))
+        print(json.dumps(run(args.binary, args.browser, args.container_engine), ensure_ascii=False, indent=2))
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
         sys.exit(str(exc))

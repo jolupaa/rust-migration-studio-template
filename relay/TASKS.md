@@ -161,7 +161,7 @@ pilot report and CI.
 **Done when:** the pilot reports `wasm-csr` from an executed check, not an assumption.
 
 ### R-07 · Pilot coverage for PostgreSQL parity
-**Status:** Ready (podman is available here; docker is not)
+**Status:** Done (see `git log --grep R-07`) — `pilot.py` starts a disposable PostgreSQL 17.12 (digest-pinned; podman, else docker; CI uses docker) and runs 11 ordered database cases against `/api/products` in both apps (`legacy/products.cjs` on `pg` 8.23.1, `replacement/src/products.rs` on SQLx 0.8.6): collation order, null vs omitted, pagination, validation, 23505 → 409, batch rollback, identity gaps. Pilot `postgresql: passed` (`evals/results/pilot-2026-11-28-postgres.json`); a byte-order mutation is caught. Not covered: schema migrations, concurrency/isolation. CI job written, not yet run on GitHub (P-2)
 **Why:** pilot reports `postgresql: unmeasured`; §12 lists "Express CRUD + PostgreSQL" as a required fixture.
 **Steps:** add a disposable PostgreSQL container fixture (podman or docker, whichever `doctor` finds), run the same
 queries through the legacy and Rust paths, compare nulls, ordering, pagination and unique-constraint errors.
@@ -229,9 +229,9 @@ with owner approval.
 | 2 Orchestration | Done against the double; live pending (R-09) |
 | 3 Migration knowledge | Done: skills, workflows, roles, protocols (R-01–R-03), three pinned external packs (R-11) |
 | 4 Verification | Done (records, schemas, gates, templates) |
-| 5 Tool integration | Done for detection and CI; WASM/DB pending (R-06, R-07) |
+| 5 Tool integration | Done for detection, CI, wasm32 shared core (R-06) and PostgreSQL containers (R-07); Trunk CSR pending |
 | 6 Evaluations | Offline done; live pending (R-12) |
-| 7 End-to-end pilot | Backend, Chromium SSR web and wasm32 shared core done; iOS, Android, PostgreSQL pending |
+| 7 End-to-end pilot | Backend, Chromium SSR web, wasm32 shared core and PostgreSQL done; iOS, Android pending |
 | 8 Release preparation | Pending (R-13) |
 
 ---
@@ -257,6 +257,7 @@ with owner approval.
 | R-14: red-team role, skills, workflow, protocol and release-gate check | `git log --grep R-14` | Claude |
 | R-15 (offline): planted-vulnerability evaluation case | `git log --grep R-15` | Claude |
 | R-04: CLI dogfood on the catalog fixture, automated | `git log --grep R-04` | Claude |
+| R-07: PostgreSQL parity in the pilot (disposable container, 11 cases, both stacks) | `git log --grep R-07` | Claude |
 | R-06: portable `catalog-domain` crate, wasm32 check in pilot and CI | `git log --grep R-06` | Claude |
 | R-11: two more pinned packs, manifest allows `references/*.md`, candidate review | `git log --grep R-11` | Claude |
 | Self-running relay: `relay/turn.py`, `relay/STATE.json`, two Orca automations (O-5, A-12) | see `git log -- relay/turn.py` | Claude |

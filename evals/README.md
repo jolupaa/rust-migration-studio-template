@@ -11,7 +11,11 @@ Deterministic harness tests and controlled agent evaluations are separate.
 - `runner/evaluate.py` — `--offline` self-test of every case; `--live` runs budgeted model comparisons and refuses to
   start without `--approve-model-runs` and an explicit budget. Critical failures are hard failures, never averaged.
 - `runner/pilot.py` — starts both catalog apps on loopback and compares five API contract cases and five browser
-  journeys (`runner/browser.mjs`, Playwright). It reports each platform as `passed` or `unmeasured`.
+  journeys (`runner/browser.mjs`, Playwright). With podman or docker it also starts a disposable PostgreSQL 17.12
+  (pinned by digest, loopback only, random password, removed afterwards), seeds one database per app from
+  `fixtures/catalog/db/schema.sql` and runs eleven ordered database cases against both: collation order, null versus
+  omitted fields, offset pagination, page validation, unique-constraint errors, a batch transaction that must roll back
+  whole, and identity values consumed by failed inserts. It reports each platform as `passed` or `unmeasured`.
 - `results/` — recorded runs with commit, toolchain and command.
 
 ```bash
@@ -19,7 +23,7 @@ python3 .migration/scripts/migration.py eval --offline
 (cd evals/fixtures/catalog/legacy && npm ci && npm run build)
 (cd evals/fixtures/catalog/replacement && cargo build --locked)
 (cd evals/runner && npm ci)
-python3 evals/runner/pilot.py [--browser /path/to/chromium]
+python3 evals/runner/pilot.py [--browser /path/to/chromium] [--container-engine podman|docker]
 ```
 
 No live model comparison has been run yet, so no benchmark results are claimed.

@@ -36,7 +36,7 @@ jobs:
         run: python .migration/scripts/migration.py doctor --scope backend
 
   pilot:
-    name: Loopback pilot (Linux backend, Chromium SSR web)
+    name: Loopback pilot (Linux backend, Chromium SSR web, wasm32 core, PostgreSQL)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -59,7 +59,8 @@ jobs:
         working-directory: evals/runner
         run: npm ci && node node_modules/playwright-core/cli.js install --with-deps chromium-headless-shell
       - name: Compare legacy and replacement
-        run: python evals/runner/pilot.py | tee pilot-result.json
+        # Docker is preinstalled on ubuntu-latest; the pilot starts and removes its own PostgreSQL container.
+        run: python evals/runner/pilot.py --container-engine docker | tee pilot-result.json
       - uses: actions/upload-artifact@v4
         with:
           name: pilot-result
