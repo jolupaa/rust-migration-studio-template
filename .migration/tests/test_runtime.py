@@ -23,10 +23,14 @@ class OrcaDouble:
         self.bound = None
         self.fail_after_create = False
         self.starts = 0
+        self.agents = [{"orcaSessionId":"fixture-director","worktreeId":"fixture-worktree",
+                        "agent":"codex","kind":"chat"}]
 
     def __call__(self, root, group, verb, *args):
         def flag(key):
             return args[args.index(key) + 1]
+        if (group, verb) == ("agent", "list"):
+            return {"agents": self.agents, "truncated": False}
         if (group, verb) == ("worktree", "current"):
             return {"worktree": {"id": "fixture-worktree", "path": str(root), "repoId": "fixture", "hostId":"local"}}
         if verb == "run-list":
@@ -145,6 +149,18 @@ class RuntimeTests(unittest.TestCase):
                                  "dispatchStatus":"dispatched","terminalState":"retained"})
         with self.assertRaisesRegex(ValueError,"unknown|unmanaged|scope"):
             runtime.dispatch_task(self.root,"A")
+
+    def test_director_outside_workspace_is_refused(self):
+        self.api.agents[0]["worktreeId"] = "another-worktree"
+        with self.assertRaisesRegex(ValueError,"could not be confirmed"):
+            runtime.start_here(self.root)
+        self.assertEqual(self.api.runs,[])
+
+    def test_director_provider_mismatch_is_refused(self):
+        self.api.agents[0]["agent"] = "claude"
+        with self.assertRaisesRegex(ValueError,"uses claude"):
+            runtime.start_here(self.root)
+        self.assertEqual(self.api.runs,[])
 
     def test_state_symlink_refused(self):
         other=self.root/"other"
