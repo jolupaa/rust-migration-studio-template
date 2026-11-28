@@ -6,6 +6,8 @@
   removal are separate decisions.
 - Fixtures are synthetic. Never place production records, tokens or screenshots with real data in prompts, logs,
   evaluations or Git. `migration-project/private/` and `.migration/state/` are git-ignored.
+- Evidence receipts store the command's `argv`, exit code and an output hash — never the output. Do not pass secrets
+  as command arguments to `migration.py evidence`; read them from the environment of an isolated test instead.
 - The installer and adapter reject absolute paths, `..`, symlinks and special files, and write atomically.
 - Agent launches require subscription authentication; API-key and custom-endpoint overrides are refused.
 - External skill packs are pinned by commit and per-file SHA-256, with license and notice recorded, and install only

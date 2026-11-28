@@ -93,5 +93,16 @@ procedures and check that Codex and Claude receive matching copies" — the skil
 - R-06: installed `wasm32-unknown-unknown` with rustup (owner informed in chat); extracted `catalog-domain` (portable
   rules + 2 unit tests) from the pilot replacement; pilot now measures `wasm32-shared-core` (passed) with a
   server-only-dependency leak check; CI pilot job adds the target. Pilot rerun: all 10 comparisons still pass.
+- R-05, Claude's part — review of Codex's foundation (`distribution.py`, `record_gate.capture`, acceptance path):
+  - RT-S1 (high, acceptance identities self-declared) — fixed, see above; needs Codex's review.
+  - Installer: no vulnerability found. Per-component symlink/`..`/`.git` refusal, `GIT_*` env stripped, symlinked
+    root refused, edited/repeated/inverted marker blocks refused, manifest keys never used as write targets.
+  - F-1 (low): `evidence` persists `argv`; a secret passed as an argument would be committed. Documented in
+    docs/SECURITY.md (no code change).
+  - F-2 (low): deleting a managed file makes `update` report a conflict. Conservative by design; documented in
+    docs/UPDATING.md.
+  - F-3 (low, open, for Codex): `record_gate.capture` uses `subprocess.run(timeout=…)`, which kills only the direct
+    child; a test that spawns servers can leave grandchildren running after a timeout. Suggested fix: Popen with
+    `start_new_session=True` and `os.killpg` on timeout, plus a test.
 **Next agent should:** R-16 (red-team the studio — Codex, since Claude wrote most of it), R-05 (independent review — best done by
   Codex, since Claude wrote most of the code), R-06, R-07, R-11.
