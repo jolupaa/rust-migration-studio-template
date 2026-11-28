@@ -270,6 +270,16 @@ class AcceptanceTests(Fixture):
         with self.assertRaisesRegex(ValueError,"independent"):
             runtime.accept(self.root,"A",self.report(reviewer="ctx_new"))
 
+    def test_exploit_rt_s1_worker_cannot_review_itself_by_relabelling(self):
+        """RT-S1: the report's identities were self-declared. The worker (dispatch ctx_new) names someone else as
+        implementer and itself as reviewer; acceptance must check identities against Orca's real dispatches."""
+        self.api.tasks[0]["status"] = "completed"
+        with self.assertRaisesRegex(ValueError, "implementer|independent"):
+            runtime.accept(self.root, "A", self.report(implementer="someone-else", reviewer="ctx_new"))
+        with self.assertRaisesRegex(ValueError, "implementer|independent"):
+            runtime.accept(self.root, "A", self.report(implementer="ctx_other", reviewer="qa-session"))
+        self.assertEqual(runtime.state_for(self.root)["accepted"], {})
+
     def test_accepted_prerequisite_unblocks_dependent(self):
         self.api.tasks[0]["status"] = "completed"
         runtime.accept(self.root,"A",self.report())

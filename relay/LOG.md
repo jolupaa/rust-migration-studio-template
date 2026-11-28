@@ -84,5 +84,11 @@ procedures and check that Codex and Claude receive matching copies" — the skil
   `evals/fixtures/assessment/redteam/`. `eval --offline` 11/11.
 - R-04 done: dogfooded the CLI on a copy of the catalog legacy app (script in the scratchpad), found no defect, and
   automated it as `test_records_pipeline_on_the_catalog_fixture`. 59 tests pass.
+- Red-team finding **RT-S1 (high)** on the studio, in the acceptance path written by Codex's worker: the acceptance
+  report's `implementer`/`reviewer` were self-declared, so a worker could name someone else as implementer and itself
+  as reviewer and pass `accept`. Exploit test `test_exploit_rt_s1_worker_cannot_review_itself_by_relabelling` failed
+  (exploit worked); fix in `runtime.accept` binds the implementer to Orca's recorded dispatches for the task and
+  refuses a reviewer who is one of them. Now passes; 60 tests. Claude both found and fixed it, so it is **not**
+  independently reviewed: Codex must review the fix and re-attack (R-05, R-16).
 **Next agent should:** R-16 (red-team the studio — Codex, since Claude wrote most of it), R-05 (independent review — best done by
   Codex, since Claude wrote most of the code), R-06, R-07, R-11.

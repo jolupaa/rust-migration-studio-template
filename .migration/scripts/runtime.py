@@ -521,12 +521,19 @@ def accept(root,key,path):
     with locked(root):
         state = state_for(root)
         bind(root,state,workspace(root),configuration["roles"]["director"])
-        plan,known,_ = graph(root,state)
+        plan,known,workers = graph(root,state)
         by_id = task_map(plan)
         if key not in known:
             raise ValueError(f"Unknown task {key}.")
         if known[key]["status"] != "completed":
             raise ValueError(f"Native task for {key} is {known[key]['status']}; it must be completed before acceptance.")
+        # RT-S1: identities in the report are self-declared; bind them to Orca's actual dispatches for this task.
+        dispatches = {w.get("dispatchId") for w in workers if w.get("taskId") == known[key]["id"]} - {None}
+        report = read(root,path)
+        if report.get("implementer") not in dispatches:
+            raise ValueError(f"Report implementer is not a dispatch Orca recorded for {key}.")
+        if report.get("reviewer") in dispatches:
+            raise ValueError(f"Reviewer of {key} is one of its own dispatches; an independent session must review.")
         state["accepted"][key] = {"path":path,"digest":acceptance(root,by_id[key],path)}
         save(root,state)
         return {"task":key,"accepted":path}

@@ -125,7 +125,7 @@ P-4 budget): run the red-team agent against the fixture and score recall and fal
 **Done when:** the offline case passes in `eval --offline`; the live run is recorded or left pending P-4.
 
 ### R-16 · Red-team the studio itself
-**Status:** Ready — must be run by an agent that did not write the code under attack (Codex for Claude's code, and the reverse)
+**Status:** Ready — must be run by an agent that did not write the code under attack. Claude attacked Codex's acceptance path and found RT-S1 (see relay/LOG.md); Codex should attack Claude's code (`migration.py`, `runtime.resume`/`accept`, `record_gate.red_team`, `relay/turn.py`) and re-attack the RT-S1 fix
 **Why:** the installer, records and Orca adapter handle untrusted repositories; they are an attack surface too.
 **Steps:** follow `.migration/workflows/red-team.md` against this template: path traversal and symlink tricks in the
 installer, malicious `migration-project/` records, forged evidence receipts and acceptance reports, prompt-injection
@@ -144,7 +144,7 @@ to refuse). Record exact outputs. Turn the sequence into an automated test in `t
 is recorded in `docs/VERIFICATION_REPORT.md`.
 
 ### R-05 · Independent review of the other agent's commits
-**Status:** Ready — **assign to the agent that did not write the code**
+**Status:** Ready — **assign to the agent that did not write the code**. Includes an independent review of the RT-S1 fix in `runtime.accept` (written by Claude)
 **Why:** §1/§6 require an independent reviewer for consequential changes; the author's self-check does not count.
 **Scope:** Claude's session commits `cf1ca0e..a596905` plus the relay commits after them (runtime `resume`/`accept`,
 `migration.py`, `test_cli.py`, templates, docs, CI). Codex's own foundation (`3a50b29`) should be reviewed by Claude.
