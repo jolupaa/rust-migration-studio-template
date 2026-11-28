@@ -14,7 +14,7 @@ Spec = `/home/jolupa/Descargas/rust_migration_studio_specification.md` (sections
 ## Open tasks, in priority order
 
 ### R-01 · Deepen the 19 first-party skills to the spec's structure
-**Status:** In progress (Claude, S2) — 10/19 rewritten: legacy-repository-analysis, feature-specification-extraction, migration-planning, characterization-testing, migration-completion-gate, api-contract-preservation, express-to-axum, database-compatibility, realtime-compatibility, security-regression-audit. `test_skills_follow_the_specification_structure` fails only for the 9 not yet rewritten.
+**Status:** In progress (Claude, S2) — 15/19 rewritten. Remaining: react-native-to-swiftui, react-native-to-compose, visual-parity-testing, staged-cutover-and-rollback (the structure test lists them).
 **Why:** every `.migration/skills/*/SKILL.md` is a ~100-word paragraph stub with no sections (measured 2026-11-28:
 96–130 words, zero `##` headings). §8 requires concise but complete skills: a trigger description, required inputs,
 procedure, constraints, completion criteria, and an explicit statement of when the skill does not apply. The spec's
