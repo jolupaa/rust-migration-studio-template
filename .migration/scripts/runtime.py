@@ -167,7 +167,10 @@ def integrated(root):
 
 @contextlib.contextmanager
 def locked(root):
-    lockfile = safe(root,".migration/state/director.lock")
+    # Linked worktrees share one live Run and must serialize director operations.
+    safe(root, STATE)  # refuse a symlinked state directory before Git or Orca is consulted
+    common = Path(git(root, "rev-parse", "--path-format=absolute", "--git-common-dir"))
+    lockfile = safe(common, "rust-migration-studio/director.lock")
     if git(root,"rev-parse","--show-toplevel") != str(root):
         raise ValueError("Run the studio in the root of its installed host.")
     ignored = subprocess.run(["git","-C",str(root),"check-ignore","--quiet",STATE],capture_output=True)
@@ -182,6 +185,9 @@ def locked(root):
         else:
             import fcntl
             fcntl.flock(stream,fcntl.LOCK_EX)
+        owner = safe(common, "rust-migration-studio/worktree.json")
+        if owner.exists() and json.loads(owner.read_bytes()) != str(root):
+            raise ValueError("Another worktree owns this migration. Resume in the original director worktree.")
         yield
 
 
@@ -195,6 +201,12 @@ def state_for(root):
 
 
 def save(root,state):
+    common = Path(git(root, "rev-parse", "--path-format=absolute", "--git-common-dir"))
+    owner = safe(common, "rust-migration-studio/worktree.json")
+    if not owner.exists():
+        put(common, "rust-migration-studio/worktree.json", encoded(str(root)))
+    elif json.loads(owner.read_bytes()) != str(root):
+        raise ValueError("This Run belongs to another worktree.")
     put(root,STATE,json.dumps(state,indent=2,sort_keys=True).encode()+b"\n")
 
 
@@ -280,10 +292,18 @@ def bind(root,state,worktree,role):
         raise ValueError(f"Current director uses {provider}, configuration selects {role['provider']}.")
     state.update(director=owner,worktree_id=worktree["id"])
     tag = marker(root)
+    binding = orca(root, "orchestration", "run-current")
+    if "run" not in binding:
+        raise ValueError("Orca returned an unrecognized current Run receipt.")
+    current = binding["run"]["id"] if binding["run"] is not None else None
     if not state["run_id"]:
         found = [row for row in pages(root,"run-list","runs") if row["objective"] == tag]
         if len(found)>1:
             raise ValueError("Multiple migration Runs share the project identity. Inspect Orca.")
+        if current and (not found or found[0]["id"] != current):
+            raise ValueError("This session already coordinates a different Run.")
+        if found and not state.get("pending") and current != found[0]["id"]:
+            raise ValueError("An existing Run needs its original director journal. Resume in its worktree.")
         if found:
             state["run_id"] = found[0]["id"]
             if state["pending"] and state["pending"]["kind"] == "run":
@@ -292,11 +312,11 @@ def bind(root,state,worktree,role):
             begin(root,state,"run",tag)
             receipt = orca(root,"orchestration","run-create","--objective",tag)
             state["run_id"] = receipt["run"]["id"]
+            current = state["run_id"]  # run-create binds the new Run to its caller
             settled(root,state)
     remote = orca(root,"orchestration","run-show","--id",state["run_id"])["run"]
     if remote["objective"] != tag:
         raise ValueError("Recorded Run identity differs from the current Git project.")
-    current = orca(root,"orchestration","run-current").get("runId")
     if current != state["run_id"]:
         if current:
             raise ValueError("This session already coordinates a different Run.")
@@ -400,7 +420,12 @@ def graph(root,state):
                 raise ValueError(f"Duplicate native tasks for {key}.")
             if rows:
                 row = rows[0]
-                if row["spec"] != text or set(row.get("deps") or []) != {known[d]["id"] for d in contract["dependencies"]}:
+                deps = row.get("deps", [])
+                if isinstance(deps, str):
+                    deps = json.loads(deps)
+                if not isinstance(deps, list) or not all(isinstance(dep, str) for dep in deps):
+                    raise ValueError(f"Orca returned invalid dependencies for {key}.")
+                if row["spec"] != text or set(deps) != {known[d]["id"] for d in contract["dependencies"]}:
                     raise ValueError(f"{key} changed after registration. Issue a new task contract ID.")
             else:
                 begin(root,state,"task",key)
@@ -446,6 +471,16 @@ def acceptance(root,contract,path):
     return digest(report)
 
 
+def approved_base(root, base, head):
+    if base == head:
+        return True
+    # The approved plan and supporting evidence can be committed after the code base was pinned.
+    ancestor = subprocess.run(["git", "-C", str(root), "merge-base", "--is-ancestor", base, head],
+                              capture_output=True)
+    return ancestor.returncode == 0 and not git(root, "diff", "--name-only", base, head,
+                                                "--", ".", ":(exclude)migration-project")
+
+
 def dispatch_task(root,key):
     configuration = validate(root,online=True)
     with locked(root):
@@ -456,7 +491,8 @@ def dispatch_task(root,key):
         if key not in known:
             raise ValueError(f"Unknown task {key}.")
         contract,row = by_id[key],known[key]
-        if contract["base_commit"] != git(root,"rev-parse","HEAD"):
+        head = git(root, "rev-parse", "HEAD")
+        if not approved_base(root, contract["base_commit"], head):
             raise ValueError("Task base SHA differs from the current integration HEAD.")
         if contract["approval_required"]:
             raise ValueError("Task requires owner authorization. Record its decision and issue a scoped successor contract.")
@@ -483,7 +519,7 @@ def dispatch_task(root,key):
         role = configuration["roles"][contract["role"]]
         begin(root,state,"worker",row["id"])
         receipt = orca(root,"orchestration","worker-start","--run",state["run_id"],"--task",row["id"],
-                       "--worktree","new-child","--base-branch",contract["base_commit"],"--name","mig-"+row["id"],
+                       "--worktree","new-child","--base-branch",head,"--name","mig-"+row["id"],
                        "--setup","skip",*role_args(role))
         dispatch = receipt.get("dispatchId") or receipt.get("dispatch",{}).get("id")
         if not dispatch:
@@ -559,7 +595,7 @@ def resume(root,adopt=False):
         rows,actions,managed = [],[],set()
         for contract in contracts(root):
             key = contract["id"]
-            entry = {"id":key,"role":contract["role"],"base_drift":contract["base_commit"] != head,
+            entry = {"id":key,"role":contract["role"],"base_drift":not approved_base(root, contract["base_commit"], head),
                      "native_task":None,"native_status":None,"worker":None,"dispatches":[]}
             matches = titles.get(key,[])
             if len(matches) > 1:

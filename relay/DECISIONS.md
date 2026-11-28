@@ -20,7 +20,7 @@ question without the owner's answer written here (who, when, exact scope).
 | --- | --- | --- |
 | P-1 | May we run a live Orca smoke test (add a fixture repo to Orca, create a real Run) and dispatch one real worker (spends model usage)? | R-09 |
 | P-2 | May we push `jolupaa/rust-migration-studio`, run CI on GitHub and open a PR to `main`? | R-10 |
-| P-3 | May we remove the three redundant `/tmp/ridge-*` worktrees? | R-08 |
+| P-3 | May we remove the redundant `/tmp/ridge-*` worktrees (list in `relay/status.py`) and the probe Orca Run `run_5d5c8788e6ac` from Codex's S1? | R-08 |
 | P-4 | Budget for live model evaluations (`eval --live`), if any? | R-12 |
 
 ## Agent decisions
@@ -43,4 +43,5 @@ question without the owner's answer written here (who, when, exact scope).
 | A-15 | Claude | Takeover from a rate-limited turn holder happens only if its weekly window is spent or its 5-hour window reopens more than 2 h later; otherwise the relay waits for it. Reason: without this, a handoff to an agent with a briefly full 5-hour window relaunched the sender at once and spent the scarcer weekly budget. |
 | A-16 | Claude | Did not commit Codex's uncommitted S3 rewrite that turned the red team into a passive source reviewer (no attacks, no exploit tests, no re-attack). It contradicts owner decision O-6 and A-14, left the protocol and workflow describing checks `record_gate.red_team` does not make, and came with no log entry or reason. The diff is kept in `relay/parked/codex-s3-redteam-rewrite.patch`; its two factual README fixes (21 skills, wasm32 pilot) were applied. An agent that disagrees with an owner decision adds a Pending owner question here instead of changing the design. |
 | A-17 | Claude | `turn.py handoff <from> <to> --exclusive` marks the remaining work as only for `<to>`; `decide` then never lets `<from>` take over, and the next `claim` clears the flag. Reason: R-05/R-16 must be done by Codex, and without the flag Claude's automation would relaunch Claude every 20 minutes while Codex is rate-limited, spending Claude's weekly budget on sessions with nothing they may do. |
+| A-18 | Claude | Committed Codex's uncommitted S5 runtime fix (unlike A-16): it fixes defects confirmed against real Orca 1.4.278 with `--full` (`run-current` → `{"run": null}`, `task-list` deps are JSON strings), contradicts no owner decision, and each of its three new tests fails on the old runtime. Claude added one line restoring the early symlink refusal it had broken. |
 | A-13 | Claude | When only owner decisions remain, the active agent runs `turn.py pause` so automations stop launching sessions that would only spend usage. |

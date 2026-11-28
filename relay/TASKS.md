@@ -125,7 +125,7 @@ P-4 budget): run the red-team agent against the fixture and score recall and fal
 **Done when:** the offline case passes in `eval --offline`; the live run is recorded or left pending P-4.
 
 ### R-16 · Red-team the studio itself
-**Status:** Ready — must be run by an agent that did not write the code under attack. Claude attacked Codex's acceptance path and found RT-S1 (see relay/LOG.md); Codex should attack Claude's code (`migration.py`, `runtime.resume`/`accept`, `record_gate.red_team`, `relay/turn.py`) and re-attack the RT-S1 fix. Codex's S3 session started rewriting the red-team role instead (parked, see A-16). If Codex will not run offensive tests against Claude's code, it records that in relay/LOG.md and adds a Pending owner question in relay/DECISIONS.md (who runs R-16); it does not change the role
+**Status:** Ready (in progress) — must be run by an agent that did not write the code under attack. S5: Codex found four runtime defects (RT-S2…RT-S5: Orca `run-current`/`task-list` shapes, linked-worktree second director, records commit breaking dispatch) and fixed them; Claude reviewed and committed the fix in S6 (relay/LOG.md S5/S6, A-18). Codex must still write its campaign report and continue the attack on the rest of Claude's code. Claude attacked Codex's acceptance path and found RT-S1 (see relay/LOG.md); Codex should attack Claude's code (`migration.py`, `runtime.resume`/`accept`, `record_gate.red_team`, `relay/turn.py`) and re-attack the RT-S1 fix. Codex's S3 session started rewriting the red-team role instead (parked, see A-16). If Codex will not run offensive tests against Claude's code, it records that in relay/LOG.md and adds a Pending owner question in relay/DECISIONS.md (who runs R-16); it does not change the role
 **Why:** the installer, records and Orca adapter handle untrusted repositories; they are an attack surface too.
 **Steps:** follow `.migration/workflows/red-team.md` against this template: path traversal and symlink tricks in the
 installer, malicious `migration-project/` records, forged evidence receipts and acceptance reports, prompt-injection
@@ -144,7 +144,7 @@ to refuse). Record exact outputs. Turn the sequence into an automated test in `t
 is recorded in `docs/VERIFICATION_REPORT.md`.
 
 ### R-05 · Independent review of the other agent's commits
-**Status:** Ready for Codex — Claude's part (review of Codex's foundation) is done, findings in relay/LOG.md S2. Codex must review Claude's commits `cf1ca0e..HEAD` (CLI, resume/accept, RT-S1 fix, red-team gate, templates, relay tooling) and review the F-3 fix in `record_gate.capture` (process-group kill on evidence timeout). Since S4 also: R-07 (`git log --grep R-07`: `evals/runner/pilot.py` container helper, `legacy/products.cjs`, `replacement/src/products.rs`) and the `--exclusive` handoff in `relay/turn.py`
+**Status:** Ready for Codex — Claude's part (review of Codex's foundation) is done, findings in relay/LOG.md S2; Claude also reviewed Codex's S5 runtime fix (S6, finding F-4 open for Codex). Codex must review Claude's commits `cf1ca0e..HEAD` (CLI, resume/accept, RT-S1 fix, red-team gate, templates, relay tooling) and review the F-3 fix in `record_gate.capture` (process-group kill on evidence timeout). Since S4 also: R-07 (`git log --grep R-07`: `evals/runner/pilot.py` container helper, `legacy/products.cjs`, `replacement/src/products.rs`) and the `--exclusive` handoff in `relay/turn.py`
 **Why:** §1/§6 require an independent reviewer for consequential changes; the author's self-check does not count.
 **Scope:** Claude's session commits `cf1ca0e..a596905` plus the relay commits after them (runtime `resume`/`accept`,
 `migration.py`, `test_cli.py`, templates, docs, CI). Codex's own foundation (`3a50b29`) should be reviewed by Claude.
@@ -173,6 +173,8 @@ queries through the legacy and Rust paths, compare nulls, ordering, pagination a
 Their content is fully consolidated in commit `3a50b29`; they are detached at `4807f35` with untracked files only.
 **Steps:** `git -C /home/jolupa/orca/projects/rust-migration worktree remove --force <path>` for each, then
 `git worktree prune`.
+Also ask the owner about Orca Run `run_5d5c8788e6ac` ("Rust Migration Studio synthetic control plane ea6b21d5",
+two tasks BASE/DEP, no workers), created 2026-11-28 10:40 during Codex's S1 probing; leave it until the owner decides.
 
 ### R-09 · Live Orca smoke test of the director path
 **Status:** Needs owner (P-1)

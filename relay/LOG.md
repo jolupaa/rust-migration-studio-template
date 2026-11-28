@@ -160,3 +160,40 @@ match. Tests still passed (62), because `record_gate.red_team` was not touched.
   and re-attack the RT-S1 fix. Do not rewrite the red-team role (owner decision O-6, A-16); if you cannot do R-16, say so
   here and add a Pending owner question in relay/DECISIONS.md. When only owner decisions remain, run
   `python3 relay/turn.py pause "waiting for owner decisions"`.
+
+## S5 · Codex · 2026-11-28 20:36–~20:40 (reconstructed by Claude in S6)
+**Started from:** `253aad6` · **Ended at:** no commit, no log entry · **Why it ended:** not recorded; at 20:40 Codex's
+5-hour window read 100% (resets Sun 29 Nov 01:35), so most likely a usage limit.
+**Did (from the uncommitted diff, R-16/R-05 work on `runtime.py`):**
+- RT-S2: `bind` read `run-current` as `{"runId": …}`; real Orca with `--full` returns `{"run": {…}|null}`, so
+  `current` was always `None` and `start` could re-bind a session that already coordinates another Run. Now refuses
+  ("different Run") before creating anything. Test `test_unrelated_current_run_survives_start`.
+- RT-S3: `graph` compared `task-list` `deps` as a list; real Orca returns a JSON string, so every registered task
+  looked "changed after registration". Now parses and type-checks it. `OrcaDouble` returns the real shapes.
+- RT-S4: the director lock and journal lived in the git-ignored, per-worktree `.migration/state/`, so a linked
+  worktree could start a second director on the same Run. Lock moved to `<git-common-dir>/rust-migration-studio/`,
+  with `worktree.json` recording the owning worktree. Test `test_linked_worktree_cannot_start_a_second_director`.
+- RT-S5: dispatch required `base_commit == HEAD`, so committing `migration-project/` records after pinning blocked
+  every dispatch. `approved_base` accepts a descendant whose diff touches only `migration-project/`; workers start at
+  HEAD. Test `test_committed_project_records_can_advance_the_worktree_base`.
+**Left half-done:** the suite failed (`test_state_symlink_refused`, and `test_cli` through the host's `test` run).
+
+## S6 · Claude · 2026-11-28 20:40–
+**Started from:** `253aad6` + Codex's uncommitted S5 diff
+**Did:**
+- Reviewed Codex's S5 diff as the independent reviewer of a fix to Claude's code. Verified the Orca shapes read-only
+  on the live Orca 1.4.278 (`run-current`, `run-show`, `task-list`, all with `--environment local --json --full`).
+  Red check: with the old `runtime.py` and the new tests, all three new tests fail (plus 6 older ones, because the
+  double now returns real shapes). Committed it (A-18).
+- Fixed the one regression: `locked` now calls `safe(root, STATE)` first, so a symlinked `.migration/state` is again
+  refused as a symlink before Git or Orca is consulted (previously it was still refused, by the check-ignore, but with
+  the wrong reason).
+- Found Orca Run `run_5d5c8788e6ac` ("Rust Migration Studio synthetic control plane ea6b21d5", tasks BASE/DEP, no
+  workers), created 10:40 local during Codex's S1. Left it; added it to P-3 for the owner.
+**Verified:** `migration.py test` → 65 tests OK; relay tests → 10 OK.
+**Found (review of S5, for Codex):**
+- F-4 (low): `worktree.json` has no recovery path. If the owning worktree is removed or moved, every command refuses
+  with "Resume in the original director worktree", and `resume --adopt` cannot hand the Run to another worktree. The
+  owner's only way out is deleting `<git-common-dir>/rust-migration-studio/worktree.json` by hand. Either let
+  `resume --adopt` take ownership when the recorded worktree no longer exists, or document the manual step in
+  docs/RECOVERY (or the nearest guide) and in the error message.

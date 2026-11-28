@@ -36,7 +36,7 @@ class OrcaDouble:
         if verb == "run-list":
             return {"runs":self.runs}
         if verb == "run-current":
-            return {"runId": self.bound}
+            return {"run": {"id": self.bound} if self.bound else None}
         if verb == "run-use":
             self.bound = flag("--id")
             return {"runId": self.bound}
@@ -55,7 +55,7 @@ class OrcaDouble:
         if verb == "task-create":
             new = {"id":f"task_{len(self.tasks)+1}", "task_title":flag("--task-title"),
                    "spec":Path(flag("--spec-file")).read_text(),"status":"ready",
-                   "deps":json.loads(flag("--deps"))}
+                   "deps":flag("--deps")}
             self.tasks.append(new)
             return {"task":new}
         if verb == "worker-start":
@@ -135,6 +135,36 @@ class RuntimeTests(Fixture):
         with self.assertRaisesRegex(ValueError,"prerequisite|dependency"):
             runtime.dispatch_task(self.root,"C")
         self.assertEqual(self.api.starts,1)
+
+    def test_unrelated_current_run_survives_start(self):
+        self.api.bound = "another-run"
+        with self.assertRaisesRegex(ValueError, "different Run"):
+            runtime.start_here(self.root)
+        self.assertEqual(self.api.runs, [])
+        self.assertEqual(self.api.bound, "another-run")
+
+    def test_committed_project_records_can_advance_the_worktree_base(self):
+        self.contract("A", ["backend/**"])
+        records = self.root / "migration-project"
+        records.mkdir()
+        (records / "brief.md").write_text("Agreed fixture scope.")
+        git(self.root, "add", "migration-project")
+        git(self.root, "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
+            "commit", "-qm", "Document the agreed scope")
+        runtime.start_here(self.root)
+        self.assertEqual(runtime.dispatch_task(self.root, "A")["task_id"], "task_1")
+
+    def test_linked_worktree_cannot_start_a_second_director(self):
+        runtime.start_here(self.root)
+        tmp = self.stack.enter_context(tempfile.TemporaryDirectory())
+        linked = Path(tmp) / "linked"
+        git(self.root, "worktree", "add", "--detach", str(linked), "HEAD")
+        with patch.dict(os.environ, {"ORCA_AGENT_SESSION_ID":"second-director"}):
+            self.api.agents.append({"orcaSessionId":"second-director","worktreeId":"fixture-worktree",
+                                    "agent":"codex","kind":"chat","state":"working"})
+            with self.assertRaisesRegex(ValueError, "worktree"):
+                runtime.start_here(linked)
+        self.assertEqual(len(self.api.runs), 1)
 
     def test_commit_drift_prevents_dispatch(self):
         self.contract("A",["backend/**"])
