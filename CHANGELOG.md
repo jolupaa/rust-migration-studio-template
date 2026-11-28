@@ -11,7 +11,7 @@ First pre-release of the studio.
 - Native Orca adapter: Run binding, task-graph registration, scoped dispatch with worker limits and write-scope
   overlap checks, independent acceptance, and `resume` reconciliation of lost receipts and workers.
 - Nineteen first-party migration skills with inputs, procedure, constraints, completion and exclusions (structure
-  enforced by a test); eleven workflows (initial stubs), eight protocols, two profiles and one pinned optional
+  enforced by a test); eleven workflows with roles, inputs, CLI steps and spec gates A–I (enforced by a test), eight protocols, two profiles and one pinned optional
   external skill pack.
 - Versioned schemas and records: discovery, baseline, parity matrix, evidence receipts, review identity and release gate.
 - Evaluation suite: ten deterministic offline cases, an opt-in budgeted live comparison runner and a loopback pilot.

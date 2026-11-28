@@ -89,8 +89,8 @@ IDs can change after a restart: confirm with `/home/jolupa/.config/orca/linux-or
 
 ## 6. Snapshot (keep this short; details live in relay/)
 
-- **Latest state:** see `python3 relay/status.py`. At the time of writing, 48 tests pass on Python 3.14 and 3.10; the
+- **Latest state:** see `python3 relay/status.py`. At the time of writing, 50 tests pass on Python 3.14 and 3.10; the
   CLI, installer, records, Orca adapter (double-tested), offline evals and a live loopback pilot work.
-- **Biggest gap:** the 11 workflows, role profiles and protocols are stubs (R-02, R-03). Skills are done (R-01).
+- **Biggest gap:** role profiles and protocols are short (R-03). Skills (R-01) and workflows (R-02) are done.
 - **Needs the owner:** live Orca test (P-1), push/CI/PR (P-2), `/tmp` worktree cleanup (P-3), live-eval budget (P-4).
 - **Before publishing the template:** delete `HANDOFF.md` and `relay/` (they contain local paths and session IDs).

@@ -66,5 +66,9 @@ procedures and check that Codex and Claude receive matching copies" — the skil
   skill in four batches. Pattern for future skills: one-line description with `Use when/for …; not for …`, the five
   sections in order (Required inputs, Procedure, Constraints, Completion, Does not apply), 4+ numbered steps,
   ≤750 words, cross-reference other skills instead of duplicating them. 48 tests pass; `validate` passes.
+- Owner O-5: made the relay self-running (`relay/turn.py`, `relay/STATE.json`, automations `Rust relay - codex`
+  1c27d0b6… and `Rust relay - claude` 6409ff19…, every 20 min with a precheck). Found that `orca account list --json`
+  reports live usage for both agents (Claude 45%/85% weekly, Codex 100% 5-hour at 14:03).
+- R-02 done: `test_workflows.py` first (11 failures), then rewrote all 11 workflows; 50 tests pass.
 **Left half-done:** nothing uncommitted.
-**Next agent should:** R-02 (workflows; follow the same test-first pattern), then R-03, R-04, R-05.
+**Next agent should:** R-03 (roles and protocols; same test-first pattern), then R-04, R-05, R-06, R-07, R-11.

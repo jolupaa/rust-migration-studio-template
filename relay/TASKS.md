@@ -39,7 +39,7 @@ procedure, constraints, completion criteria, and an explicit statement of when t
 **Done when:** the new structure test passes for all 19 skills, the full suite passes, and `validate` passes.
 
 ### R-02 · Deepen the 11 workflows with steps, CLI commands and gates
-**Status:** Ready
+**Status:** Done (see `git log --grep R-02`) — 11 workflows with Roles/Inputs/Steps/Gate, CLI commands and §7 gate letters; `test_workflows.py` passes
 **Why:** `.migration/workflows/*.md` are ~50-word stubs. §7 defines Workflows A–I with numbered steps and Gates A–I.
 **Files:** `.migration/workflows/*.md`; add a structure test (e.g. in `test_templates.py` or a new
 `test_workflows.py`) requiring `## Inputs`, `## Steps`, `## Gate` and at least one `migration.py` command.
@@ -144,7 +144,7 @@ with owner approval.
 | 5 | Full-stack fixture: migrated slice, legacy/new comparison, independent review | Partly | Pilot comparison passes (`evals/results/pilot-2026-11-28.json`); review via records flow not yet recorded |
 | 6 | Parity matrix rejects missing evidence, stale commits, invalid statuses, unapproved exclusions | Met | `test_records.py` |
 | 7 | Automated tests incl. adverse and recovery cases | Met | 47 tests; list in `docs/VERIFICATION_REPORT.md` |
-| 8 | Documentation of setup, usage, customization, troubleshooting, verification, limitations | Partly | `docs/*.md` and skills written; workflows/roles/protocols thin (R-02, R-03) |
+| 8 | Documentation of setup, usage, customization, troubleshooting, verification, limitations | Partly | `docs/*.md`, skills and workflows written; roles/protocols thin (R-03) |
 | 9 | Nothing unsupported, fabricated or unlicensed presented as working | Ongoing | `docs/VERIFICATION_REPORT.md` "Not run" table; keep it truthful |
 
 ## Spec milestones (§13) — coverage
@@ -153,7 +153,7 @@ with owner approval.
 | --- | --- |
 | 1 Foundation | Done |
 | 2 Orchestration | Done against the double; live pending (R-09) |
-| 3 Migration knowledge | Skills complete (R-01); workflows, roles, protocols and external packs pending (R-02, R-03, R-11) |
+| 3 Migration knowledge | Skills (R-01) and workflows (R-02) complete; roles, protocols and external packs pending (R-03, R-11) |
 | 4 Verification | Done (records, schemas, gates, templates) |
 | 5 Tool integration | Done for detection and CI; WASM/DB pending (R-06, R-07) |
 | 6 Evaluations | Offline done; live pending (R-12) |
@@ -178,4 +178,5 @@ with owner approval.
 | Relay notes out of host installs | `a596905` | Claude |
 | Relay documentation package (`HANDOFF.md`, `relay/`) | `40ef2c5` | Claude |
 | R-01: skill structure test and 19 rewritten skills | `git log --grep R-01` | Claude |
+| R-02: workflow structure test and 11 rewritten workflows | `git log --grep R-02` | Claude |
 | Self-running relay: `relay/turn.py`, `relay/STATE.json`, two Orca automations (O-5, A-12) | see `git log -- relay/turn.py` | Claude |
