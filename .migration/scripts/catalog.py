@@ -37,7 +37,7 @@ def packs(root):
             if len(names) != len(set(names)) or not {"SKILL.md", "LICENSE"} <= set(names):
                 raise ValueError("Missing skill instructions or license")
             for f in skill["files"]:
-                if (not re.fullmatch(r"LICENSE|[A-Z0-9-]+\.md", f["name"]) or
+                if (not re.fullmatch(r"LICENSE|(references/)?[A-Za-z0-9_-]+\.md", f["name"]) or
                         not re.fullmatch(r"[a-zA-Z0-9_./-]+", f["path"]) or
                         any(part in {".", "..", ""} for part in f["path"].split("/")) or
                         not re.fullmatch(r"[a-f0-9]{64}", f["sha256"])):

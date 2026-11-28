@@ -8,7 +8,7 @@ commit that adds this file.
 
 | Check | Command | Result |
 | --- | --- | --- |
-| Studio test suite (installer, catalog, records, runtime adapter, evaluator, templates, end-to-end CLI) | `python3 .migration/scripts/migration.py test` | 60/60 pass on Python 3.14 and 3.10 |
+| Studio test suite (installer, catalog, records, runtime adapter, evaluator, templates, end-to-end CLI) | `python3 .migration/scripts/migration.py test` | 61/61 pass on Python 3.14 and 3.10 |
 | Clean-checkout install, host setup/status/test, refused re-install, update | `test_cli.CliTest` (part of the suite) | pass |
 | Records pipeline on the catalog legacy app: install → setup → discover → baseline → plan → status → release-gate | `test_cli.CliTest.test_records_pipeline_on_the_catalog_fixture` | pass: 2 features (`GET /api/items`, `pages/index.js`), 2 unknowns flagged for analyst review, 4 contracts proposed, progress 0/2, release gate refuses |
 | Configuration, skills, records | `migration.py validate` | pass |
@@ -43,4 +43,5 @@ unapproved spending in live evaluations and critical failures that must not be a
 - The pilot's browser step needs a Chromium matching playwright-core 1.65.1 or an explicit `--browser` path.
 - The first source profile (React Native/Expo, Express, Next.js) is the only one; other stacks are reported as
   unsupported rather than converted.
-- Only one optional external skill pack is pinned; the other candidates in the specification are unevaluated.
+- Three external packs are pinned and were installed for real with checksum verification; other candidates are
+  reviewed but not pinned (see `.migration/integrations/skill-packs/README.md`).

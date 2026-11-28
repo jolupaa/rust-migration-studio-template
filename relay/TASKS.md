@@ -187,7 +187,7 @@ trivial contract and `resume` after the worker finishes. Record every receipt in
 `gh pr create` with a summary and the verification report.
 
 ### R-11 · Evaluate and pin more external skill packs
-**Status:** Ready
+**Status:** Done (see `git log --grep R-11`) — pinned `superpowers-quality` and `swiftui-pro` (MIT, Markdown only, scanned); other candidates reviewed with reasons in `.migration/integrations/skill-packs/README.md`; real `pack --apply` verified checksums
 **Why:** §8 lists candidates (Orca official skills, Superpowers, SwiftUI Agent Skill, Android skills, Anthropic
 webapp-testing, skill-creator, Google migrate-to-rust); only `rewrite-typescript` is pinned in
 `.migration/integrations/skill-packs/manifest.json`.
@@ -227,7 +227,7 @@ with owner approval.
 | --- | --- |
 | 1 Foundation | Done |
 | 2 Orchestration | Done against the double; live pending (R-09) |
-| 3 Migration knowledge | Skills, workflows, roles and protocols complete (R-01–R-03); more external packs pending (R-11) |
+| 3 Migration knowledge | Done: skills, workflows, roles, protocols (R-01–R-03), three pinned external packs (R-11) |
 | 4 Verification | Done (records, schemas, gates, templates) |
 | 5 Tool integration | Done for detection and CI; WASM/DB pending (R-06, R-07) |
 | 6 Evaluations | Offline done; live pending (R-12) |
@@ -258,4 +258,5 @@ with owner approval.
 | R-15 (offline): planted-vulnerability evaluation case | `git log --grep R-15` | Claude |
 | R-04: CLI dogfood on the catalog fixture, automated | `git log --grep R-04` | Claude |
 | R-06: portable `catalog-domain` crate, wasm32 check in pilot and CI | `git log --grep R-06` | Claude |
+| R-11: two more pinned packs, manifest allows `references/*.md`, candidate review | `git log --grep R-11` | Claude |
 | Self-running relay: `relay/turn.py`, `relay/STATE.json`, two Orca automations (O-5, A-12) | see `git log -- relay/turn.py` | Claude |

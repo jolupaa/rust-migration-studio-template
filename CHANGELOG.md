@@ -11,8 +11,8 @@ First pre-release of the studio.
 - Native Orca adapter: Run binding, task-graph registration, scoped dispatch with worker limits and write-scope
   overlap checks, independent acceptance, and `resume` reconciliation of lost receipts and workers.
 - Nineteen first-party migration skills with inputs, procedure, constraints, completion and exclusions (structure
-  enforced by a test); eleven workflows with roles, inputs, CLI steps and spec gates A–I (enforced by a test), eight protocols, two profiles and one pinned optional
-  external skill pack.
+  enforced by a test); eleven workflows with roles, inputs, CLI steps and spec gates A–I (enforced by a test), eight protocols, two profiles and three pinned optional external skill packs
+  (Markdown only, per-file SHA-256).
 - Versioned schemas and records: discovery, baseline, parity matrix, evidence receipts, review identity and release gate.
 - Red team (`redteam` role, `adversarial-security-testing` and `exploit-regression-tests` skills, `red-team` workflow
   and rules of engagement): attacks isolated instances, reports each exploit to the director, who has the owning role

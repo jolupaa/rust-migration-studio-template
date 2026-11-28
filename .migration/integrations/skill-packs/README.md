@@ -1,7 +1,31 @@
-# External skills
+# External skill packs
 
-The version 1 lock lists two optional rewrite.rs skills for TypeScript porting and defining parity contracts. The selected files are Markdown plus the upstream BSD-3-Clause license. All selected bytes are SHA-256 locked to commit 3401e9684565e101c8da6c196f66c01160f77c9a. The setup command downloads them only on explicit application and verifies the full pack before writing either client copy. No third-party scripts or client metadata are installed. Other skills cross-referenced by upstream are optional reading. Studio scope, target-specific build commands, approvals and review gates take precedence.
+Optional upstream skills, pinned by commit and per-file SHA-256 in `manifest.json`. They install only on explicit
+request — `migration.py pack <id>` previews, `migration.py pack <id> --apply` downloads, verifies every byte against
+the lock and writes `.agents/skills/` and `.claude/skills/` copies. Only Markdown files (`*.md`, `references/*.md`)
+and the upstream `LICENSE` can be pinned; scripts and other executables never are. Studio protocols, task contracts
+and approval gates take precedence over any imported guidance (see `protocols/delegation.md`).
 
-Use the Orca skills distributed with the installed CLI for runtime operations. The local binary prints its matching orchestration guide. The game's distribution code was inspected as a design reference and remains upstream.
+## Pinned
 
-Other candidates remain optional pending a project-specific review. Superpowers offers development workflows, Google's migration skill focuses on port selection, SwiftUI and Android skills address native UI, and Anthropic offers browser testing. We inspected the Apache-2.0 skill-creator at e4bb5d960d87126ff3b3a8af1a104b7db67560ba. Its draft, matched evals, qualitative review and iteration cycle informs the evaluation guide. Its executable helpers are outside this distribution. Review provenance, license, dependencies, commands and conflicts before adding any candidate to the lock.
+| Pack | Upstream | License | Skills | Roles | Why |
+| --- | --- | --- | --- | --- | --- |
+| `rewrite-typescript` | rewrite-rs/skills @ `3401e968` | BSD-3-Clause | port-from-typescript, port-to-rust | analyst, rust, qa | TypeScript-to-Rust porting and parity contracts |
+| `superpowers-quality` | obra/superpowers @ `22f0b463` | MIT | verification-before-completion, receiving-code-review, test-driven-development | rust, client, qa, release, redteam | Evidence before claims, handling review findings, test-first work |
+| `swiftui-pro` | twostraws/SwiftUI-Agent-Skill @ `f2920b63` | MIT | swiftui-pro (SKILL.md + 12 references) | client, qa | SwiftUI review: data flow, navigation, accessibility, performance |
+
+Review of the pinned files (2026-11-28): Markdown only; scanned for piped installers, destructive commands, prompt
+overrides and credential handling (one hit: advice to keep passwords out of `@AppStorage`, which is correct); none of
+the selected skills starts its own subagents, worktrees or merges, so none competes with Orca orchestration.
+
+## Reviewed, not pinned
+
+| Candidate | Reason | Optional path |
+| --- | --- | --- |
+| Superpowers `dispatching-parallel-agents`, `subagent-driven-development`, `using-git-worktrees`, `executing-plans`, `finishing-a-development-branch` | Run their own orchestration, worktrees or merges; Orca and the director own those | Not recommended inside the studio |
+| Superpowers `systematic-debugging`, `brainstorming`, `writing-skills` | Ship scripts or non-Markdown helpers | Install upstream after auditing the scripts |
+| Anthropic `webapp-testing` @ `e4bb5d96` | Depends on `scripts/with_server.py`; a Markdown-only copy would be broken | Install upstream after auditing the script; the studio's own Playwright runner covers the pilot |
+| Anthropic `skill-creator` @ `e4bb5d96` | Mostly Python tooling; informs the evaluation guide | Install upstream when refining first-party skills |
+| Google `migrate-to-rust` @ `10c799ee` | Performance-oriented (PGO, telemetry script), not application migration | Read for performance work only |
+| Orca official skills | Must match the installed Orca version | `orca skills get orca-cli`, `orca skills get orchestration` |
+| Official Android skills | Published on developer.android.com, not as a pinnable Git repository | Install per Google's instructions for the Android specialty |

@@ -65,8 +65,8 @@ canonical skill source, and bounded blocks in `AGENTS.md`, `CLAUDE.md` and `.git
 - The Orca adapter is tested against a recorded double of Orca 1.4.278. A live worker dispatch has not been exercised
   end to end, because it spends model usage and needs owner approval.
 - Live model evaluations (`eval --live`) are implemented but have not been run; no benchmark results are claimed.
-- One optional external pack (`rewrite-typescript`) is pinned. Other candidate packs in the specification are not yet
-  evaluated or licensed for redistribution.
+- Three optional external packs are pinned (`rewrite-typescript`, `superpowers-quality`, `swiftui-pro`); the other
+  candidates were reviewed and are documented with reasons in `.migration/integrations/skill-packs/README.md`.
 
 Documentation: [Installation](docs/INSTALLATION.md) · [Usage](docs/USAGE.md) · [Customization](docs/CUSTOMIZATION.md) ·
 [Orchestration](docs/ORCHESTRATION.md) · [Migration guide](docs/MIGRATION_GUIDE.md) ·

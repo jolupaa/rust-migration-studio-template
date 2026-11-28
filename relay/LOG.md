@@ -104,5 +104,10 @@ procedures and check that Codex and Claude receive matching copies" — the skil
   - F-3 (low, open, for Codex): `record_gate.capture` uses `subprocess.run(timeout=…)`, which kills only the direct
     child; a test that spawns servers can leave grandchildren running after a timeout. Suggested fix: Popen with
     `start_new_session=True` and `os.killpg` on timeout, plus a test.
+- R-11 done: manifest name rule relaxed to lowercase `*.md` and `references/*.md` (test first: scripts, nesting and
+  traversal still refused); pinned `superpowers-quality` (verification-before-completion, receiving-code-review,
+  test-driven-development) and `swiftui-pro`; downloads were hashed in an isolated scratch dir and scanned (no risky
+  instructions); `pack --apply` into a scratch host verified every checksum. Reviewed-not-pinned list with reasons in
+  the skill-packs README. 61 tests pass.
 **Next agent should:** R-16 (red-team the studio — Codex, since Claude wrote most of it), R-05 (independent review — best done by
   Codex, since Claude wrote most of the code), R-06, R-07, R-11.
