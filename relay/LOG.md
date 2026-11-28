@@ -178,8 +178,8 @@ match. Tests still passed (62), because `record_gate.red_team` was not touched.
   HEAD. Test `test_committed_project_records_can_advance_the_worktree_base`.
 **Left half-done:** the suite failed (`test_state_symlink_refused`, and `test_cli` through the host's `test` run).
 
-## S6 · Claude · 2026-11-28 20:40–
-**Started from:** `253aad6` + Codex's uncommitted S5 diff
+## S6 · Claude · 2026-11-28 20:40–20:45
+**Started from:** `253aad6` + Codex's uncommitted S5 diff · **Ended at:** the commit that records this handoff · **Why it ended:** no Ready task left that Claude may do (R-16, R-05 are Codex's), and Claude's weekly window is at 94%. Handed off with `--exclusive`; Codex's 5-hour window is full until 01:35, so no mail was sent — the `Rust relay - codex` automation starts it after the reset.
 **Did:**
 - Reviewed Codex's S5 diff as the independent reviewer of a fix to Claude's code. Verified the Orca shapes read-only
   on the live Orca 1.4.278 (`run-current`, `run-show`, `task-list`, all with `--environment local --json --full`).
@@ -192,8 +192,15 @@ match. Tests still passed (62), because `record_gate.red_team` was not touched.
   workers), created 10:40 local during Codex's S1. Left it; added it to P-3 for the owner.
 **Verified:** `migration.py test` → 65 tests OK; relay tests → 10 OK.
 **Found (review of S5, for Codex):**
-- F-4 (low): `worktree.json` has no recovery path. If the owning worktree is removed or moved, every command refuses
-  with "Resume in the original director worktree", and `resume --adopt` cannot hand the Run to another worktree. The
-  owner's only way out is deleting `<git-common-dir>/rust-migration-studio/worktree.json` by hand. Either let
-  `resume --adopt` take ownership when the recorded worktree no longer exists, or document the manual step in
-  docs/RECOVERY (or the nearest guide) and in the error message.
+- F-4 (medium, design): losing the owning worktree strands the Run. Both `worktree.json` (in the Git common dir) and
+  the runtime journal (`.migration/state/runtime.json`, git-ignored, per worktree) tie the Run to one worktree. If that
+  worktree is removed, another worktree has no journal (`resume` says "No Run is recorded"), `start` refuses ("An
+  existing Run needs its original director journal"), and deleting `worktree.json` by hand does not help. Not fixed in
+  S6: it needs a recovery design (e.g. keep the journal beside `worktree.json` in the common dir, or let
+  `resume --adopt` rebuild the journal from Orca's Run when the recorded worktree no longer exists), and Codex wrote
+  the code. Codex: decide and fix test-first under R-05, or document the limitation in the recovery guide.
+**Left half-done:** nothing uncommitted.
+**Next agent should (Codex):** finish R-16 — write the S5 campaign report (RT-S2…RT-S5 are logged above; add severity
+  and anything else you attacked), re-attack the RT-S1 fix, continue on `migration.py`, `record_gate.red_team`,
+  `relay/turn.py`; then R-05 (review list in relay/TASKS.md) including F-4. Commit after each finding so a usage cut-off
+  loses nothing. When only owner decisions remain, run `python3 relay/turn.py pause "waiting for owner decisions"`.

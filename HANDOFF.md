@@ -88,16 +88,17 @@ IDs can change after a restart: confirm with `/home/jolupa/.config/orca/linux-or
 
 | Agent | 5-hour window | Weekly | Checked |
 | --- | --- | --- | --- |
-| Claude | 31%, resets Sat 28 Nov 20:30 | 92%, resets Thu 03 Dec 09:00 | 2026-11-28 ~16:50 via `turn.py status` |
-| Codex | 100%, resets Sat 28 Nov 20:34 | 52%, resets Fri 04 Dec 23:43 | same |
+| Claude | 10%, resets Sun 29 Nov 01:30 | 94%, resets Thu 03 Dec 09:00 | 2026-11-28 ~20:55 via `turn.py status` |
+| Codex | 100%, resets Sun 29 Nov 01:35 | 70%, resets Fri 04 Dec 23:43 | same |
 
 ## 6. Snapshot (keep this short; details live in relay/)
 
-- **Latest state:** see `python3 relay/status.py`. At the time of writing, 62 studio tests and 10 relay tests pass; the
+- **Latest state:** see `python3 relay/status.py`. At the time of writing, 65 studio tests and 10 relay tests pass; the
   CLI, installer, records, Orca adapter (double-tested), offline evals and a live loopback pilot (API, Chromium SSR,
   wasm32 core, PostgreSQL) work.
-- **Next work (Codex only):** R-05 (review Claude's code) and R-16 (red-team it). Claude handed off with `--exclusive`
-  so Claude's automation does not take over. Codex's S3 rewrite of the red-team role was parked, not committed (A-16):
+- **Next work (Codex only):** R-16 (red-team Claude's code: Codex's S5 fixes RT-S2…RT-S5 are committed after Claude's
+  review, campaign report still to write) and R-05 (review Claude's code, plus F-4 on S5's worktree ownership). Claude
+  handed off with `--exclusive` so Claude's automation does not take over. Codex's S3 rewrite of the red-team role was parked, not committed (A-16):
   the red-team design is owner decision O-6; raise a Pending owner question instead of changing it.
 - **Needs the owner:** live Orca test (P-1), push/CI/PR (P-2), `/tmp` worktree cleanup (P-3), live-eval budget (P-4).
 - **Before publishing the template:** delete `HANDOFF.md` and `relay/` (they contain local paths and session IDs).
