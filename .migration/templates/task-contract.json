@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "id": "MIG-AUTH-014",
+  "feature_ids": [
+    "AUTH-LOGIN"
+  ],
+  "role": "rust",
+  "specialty": {
+    "identity": "Axum authentication specialist",
+    "responsibility": "Implement compatible login and refresh behavior",
+    "finish_when": "Implementation and scoped tests are ready for independent review"
+  },
+  "objective": "Migrate login and refresh behavior without breaking existing clients",
+  "source_commit": "REPLACE_WITH_LEGACY_SHA",
+  "base_commit": "REPLACE_WITH_INTEGRATION_SHA",
+  "dependencies": [
+    "BASE-AUTH-LOGIN"
+  ],
+  "authorized_paths": [
+    "backend/src/modules/auth/**",
+    "backend/tests/auth/**"
+  ],
+  "read_only_references": [
+    "migration-project/specifications/AUTH-LOGIN.md"
+  ],
+  "skills": [
+    "express-to-axum",
+    "api-contract-preservation"
+  ],
+  "constraints": [
+    "No production access",
+    "No schema changes",
+    "Preserve refresh rotation"
+  ],
+  "deliverables": [
+    "Implementation commit",
+    "Test results",
+    "Compatibility notes"
+  ],
+  "acceptance_criteria": [
+    "Legacy and new login fixtures pass",
+    "Replay rejection is verified"
+  ],
+  "verification": [
+    {
+      "argv": [
+        "cargo",
+        "test",
+        "-p",
+        "backend",
+        "--",
+        "auth"
+      ],
+      "expect_exit": 0
+    }
+  ],
+  "approval_required": false
+}

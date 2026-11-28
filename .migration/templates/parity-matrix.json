@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "entries": [
+    {
+      "feature_id": "AUTH-LOGIN",
+      "platform": "ios",
+      "required": true,
+      "status": "blocked",
+      "source_commit": "REPLACE_WITH_LEGACY_SHA",
+      "target_commit": null,
+      "tests": [
+        "AUTH-LOGIN-IOS-001"
+      ],
+      "evidence": [],
+      "specification": "specifications/AUTH-LOGIN.md",
+      "review": null,
+      "approved_deviations": [],
+      "blocker": "Xcode simulator unavailable on this host"
+    }
+  ]
+}
