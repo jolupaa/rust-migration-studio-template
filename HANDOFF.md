@@ -33,25 +33,27 @@ Updated 2026-11-28 by Claude.
 - Codex and three of its worker subagents built the foundation in parallel worktrees (`/tmp/ridge-orca-runtime`,
   `/tmp/ridge-records`, `/tmp/ridge-evals-2811`). Claude consolidated those into this worktree (commit `3a50b29`).
   The `/tmp` worktrees are now redundant copies and can be removed with `git worktree remove` once no longer needed.
-- Test suite: `python3 .migration/scripts/migration.py test` (46 tests, all pass at `2064dea`).
+- Test suite: `python3 .migration/scripts/migration.py test` — 47 tests, all pass on Python 3.14 and 3.10.
 - Done by Claude: runtime test double fix; `migration.py` CLI (all spec commands); `runtime.resume` and
   `runtime.accept`; end-to-end CLI install/update test; `.gitignore` fix (the `target/` rule had excluded
   `.migration/profiles/target/`); the six record templates; first live pilot
-  (`evals/results/pilot-2026-11-28.json`: Linux backend and Chromium SSR web passed; iOS/Android/WASM/PostgreSQL
-  not run).
-- Verified live: `validate --online` resolves real Codex models from `codex app-server model/list`; `eval --offline`
-  accepts every reference case and rejects every regression.
+  (`evals/results/pilot-2026-11-28.json`); README, CHANGELOG, all eight docs guides, evals and Orca integration
+  notes; `.github/workflows/ci.yml`; `docs/VERIFICATION_REPORT.md`. This file moved from `docs/` to the repo root
+  because the installer ships `docs/**` to every host (a test now guards that).
+- Verified live: `validate --online` resolves real Codex models; `eval --offline` passes 10/10; pilot passes for
+  the Linux backend and Chromium SSR web.
 - Pilot reproduction: `cargo build --locked` in `evals/fixtures/catalog/replacement`, then
   `python3 evals/runner/pilot.py --browser ~/.cache/ms-playwright/chromium-1248/chrome-linux64/chrome`
   (playwright-core 1.65.1 wants chromium_headless_shell-1255, which is not downloaded on this host).
 
 ## Next steps
 
-Tracked against `docs/IMPLEMENTATION.md` milestones and spec section 13 acceptance criteria.
+Each item below needs an owner decision or spends resources; ask before doing it.
 
-1. README, CHANGELOG, `evals/README.md`, `.migration/integrations/orca/README.md` and
-   `docs/{INSTALLATION,USAGE,CUSTOMIZATION,ORCHESTRATION,MIGRATION_GUIDE,VERIFICATION,SECURITY,UPDATING}.md`.
-2. `.github/workflows/ci.yml` running the public commands offline.
-3. Live Orca smoke test of the director path (`start --here`, `resume`) against the real runtime. Dispatching workers
-   spends model usage, so ask the owner before running a live worker.
-4. Release prep: verification report (`docs/VERIFICATION_REPORT.md`) and remaining limitations.
+1. **Live Orca smoke test** of `start --here` / `resume` against the real runtime in a throwaway fixture host, then
+   one live worker dispatch (spends model usage). Spec acceptance criterion 3.
+2. **Push the branch and run CI** on GitHub (`jolupaa/rust-migration-studio`), then open a PR to `main`.
+3. **WASM and PostgreSQL** pilot coverage: `rustup target add wasm32-unknown-unknown`, install Trunk, add a CSR
+   check and a database-backed fixture. iOS needs macOS/Xcode; Android needs SDK/NDK configuration.
+4. **Clean up** the redundant `/tmp/ridge-*` worktrees (`git worktree remove`).
+5. **Before publishing the template**: delete this `HANDOFF.md` (it holds local paths and session IDs).

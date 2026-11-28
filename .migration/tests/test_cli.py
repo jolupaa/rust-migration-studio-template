@@ -89,6 +89,13 @@ class CliTest(unittest.TestCase):
         self.assertEqual((self.host / ".migration/VERSION").read_text(), "0.1.1\n")
         self.assertIn("Host rule", (self.host / "AGENTS.md").read_text())
 
+    def test_relay_notes_are_never_distributed(self):
+        sys.path.insert(0, str(self.source / ".migration/scripts"))
+        import distribution
+        self.assertIsNone(distribution.managed_destination("HANDOFF.md"))
+        _, files = distribution.release(self.source)
+        self.assertFalse([name for name in files if "HANDOFF" in name])
+
     def test_failures_return_nonzero_json(self):
         code, error = self.cli("update", str(self.host))
         self.assertEqual(code, 1)
