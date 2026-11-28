@@ -10,7 +10,7 @@ import tempfile
 
 from record_schema import check
 from record_io import (V, commit, digest, doc, git, head, identifier, integrated_commit,
-                       object_list, read, relative, require, save, strings)
+                       object_list, packed, read, relative, require, save, strings)
 
 STATUSES = {"not_started", "specified", "baseline_verified", "implemented", "blocked", "failed", "verified", "not_applicable"}
 BLOCKING = {"critical", "high"}
@@ -122,7 +122,8 @@ def findings(report):
 
 
 def checked_receipts(root, row, kind, tested):
-    result = {}
+    hashes = {}
+    commands = set()
     tests = strings(row, "tests")
     require(len(set(tests)) == len(tests), "Duplicate test IDs")
     for test in tests:
@@ -136,18 +137,19 @@ def checked_receipts(root, row, kind, tested):
                 receipt.get("tested_commit") == tested, f"Stale or unrelated receipt {name}")
         require(type(receipt.get("exit_code")) is int and receipt["exit_code"] == 0 and
                 "invalidated" not in receipt, f"Failing check in {name}")
-        strings(receipt, "argv")
+        commands.add(tuple(strings(receipt, "argv")))
         require(receipt.get("tool_version") and receipt.get("retention") and
                 re.fullmatch(r"[0-9a-f]{64}", str(receipt.get("output_sha256"))), f"Incomplete receipt {name}")
-        result[name] = digest(doc(root, name))
-    return result
+        hashes[name] = digest(doc(root, name))
+    return hashes, commands
 
 
 def review(root, row, feature, sha, tasks):
     require(row.get("target_commit") == sha, f"Stale target commit for {row['feature_id']}")
     clean_at(root, sha)
-    evidence = checked_receipts(root, row, "baseline", row["source_commit"])
-    evidence.update(checked_receipts(root, row, "target", sha))
+    evidence, _ = checked_receipts(root, row, "baseline", row["source_commit"])
+    target_hashes, target_commands = checked_receipts(root, row, "target", sha)
+    evidence.update(target_hashes)
     require(set(row["evidence"]) == set(evidence), "Evidence must match the applicable test list")
     ref = row.get("review")
     require(isinstance(ref, str) and ref.startswith("reports/"), "Missing independent review")
@@ -157,6 +159,10 @@ def review(root, row, feature, sha, tasks):
         require(report.get(key) == row[key], f"Review {ref} does not match {key}")
     task = tasks.get(report.get("task_id"))
     require(task and row["feature_id"] in task["feature_ids"], "Review references an unrelated task")
+    require(report["task_sha256"] == hashlib.sha256(packed(task)).hexdigest(),
+            "Review does not cover the current task contract")
+    required_commands = {tuple(check["argv"]) for check in task["verification"]}
+    require(required_commands <= target_commands, "Target evidence is missing task verification commands")
     require(report.get("decision") == "accepted" and report.get("evidence_sha256") == evidence and
             report.get("specification_sha256") == digest(doc(root, row["specification"])), "Review is stale or incomplete")
     for key in ("implementer", "specification_reviewer", "code_reviewer"):
@@ -289,5 +295,4 @@ def red_team(root, value, sha):
 
 def readiness_digest(ready):
     # Bind the owner decision to the exact operations review without a hash cycle.
-    from record_io import packed
     return hashlib.sha256(packed(ready)).hexdigest()

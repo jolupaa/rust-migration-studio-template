@@ -157,14 +157,45 @@ class RecordsTest(unittest.TestCase):
         sha = self.git("rev-parse", "HEAD")
         row.update(tests=["CONTRACT"], target_commit=sha, status="verified", review="reports/review.json")
         self.save("parity-matrix.json", {"schema_version": 1, "entries": [row]})
-        task = records.load_tasks(self.root)[0]["id"]
+        graph = self.read("plan/tasks.json")
+        task = dict(graph["tasks"][0], id="IMPLEMENT-CATALOG", role="rust",
+                    verification=[{"argv": list(check), "expect_exit": 0}])
+        graph["tasks"].append(task)
+        self.save("plan/tasks.json", graph)
         review = dict(schema_version=1, feature_id=ident, platform=platform, source_commit=self.source,
-                      target_commit=sha, task_id=task, decision="accepted", implementer="Rust worker",
+                      target_commit=sha, task_id=task["id"], decision="accepted", implementer="Rust worker",
+                      task_sha256=hashlib.sha256(records.packed(task)).hexdigest(),
                       specification_reviewer="QA worker", code_reviewer="QA worker", findings=[],
                       specification_sha256=hashlib.sha256((self.project / row["specification"]).read_bytes()).hexdigest(),
                       evidence_sha256={k: hashlib.sha256((self.project / k).read_bytes()).hexdigest() for k in row["evidence"]})
         self.save(row["review"], review)
         return row, review
+
+    def test_task_verification_is_bound_to_both_the_contract_and_actual_commands(self):
+        row, report = self.verified_fixture()
+        graph = self.read("plan/tasks.json")
+        task = graph["tasks"][-1]
+        task["verification"].append({"argv": ["missing-mandatory-check"], "expect_exit": 0})
+        self.save("plan/tasks.json", graph)
+        with self.assertRaisesRegex(ValueError, "contract"):
+            self.cli("status")
+        report["task_sha256"] = hashlib.sha256(records.packed(task)).hexdigest()
+        self.save(row["review"], report)
+        with self.assertRaisesRegex(ValueError, "verification commands"):
+            self.cli("status")
+        task["verification"][-1]["argv"] = [*task["verification"][0]["argv"], "--different-argument"]
+        self.save("plan/tasks.json", graph)
+        report["task_sha256"] = hashlib.sha256(records.packed(task)).hexdigest()
+        self.save(row["review"], report)
+        with self.assertRaisesRegex(ValueError, "verification commands"):
+            self.cli("status")
+
+    def test_existing_review_requires_contract_revalidation(self):
+        row, report = self.verified_fixture()
+        del report["task_sha256"]
+        self.save(row["review"], report)
+        with self.assertRaisesRegex(ValueError, "task_sha256"):
+            self.cli("status")
 
     def test_current_evidence_requires_independence_and_rehearsal(self):
         from record_gate import readiness_digest

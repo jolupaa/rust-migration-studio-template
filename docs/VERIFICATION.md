@@ -11,6 +11,20 @@ Evidence is captured with `migration.py evidence <feature> <platform> --kind bas
 --tool-version <v> -- <argv…>`, which runs the explicit command and stores a sanitized receipt with its exit code and
 checksum. A skipped or mock-only check is never evidence.
 
+A parity review pins the approved task object as `task_sha256`. Compute it with
+`hashlib.sha256(record_io.packed(task)).hexdigest()` in Python after locating the
+contract by its ID in `plan/tasks.json`. The reviewer also pins the specification and
+individual evidence receipts. Every command in the contract's `verification` list
+needs a successful target receipt for this feature and platform at the integrated
+revision. Argument order and values must match exactly. Use distinct implementation
+contracts when platforms require different command sets.
+
+For a review created before task pinning, have an independent reviewer check the
+current contract, its behavior assertions and the recorded commands, then issue an
+updated review. Changes to the contract invalidate its prior review. Digests detect
+changes to reviewed material. Reviewer identity and custody of the approved records
+depend on the project's protected review process.
+
 Studio self-checks:
 
 ```bash

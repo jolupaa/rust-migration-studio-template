@@ -83,6 +83,10 @@
           "state"
         ]
       }
+    },
+    "task_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
     }
   },
   "required": [
@@ -92,6 +96,7 @@
     "source_commit",
     "target_commit",
     "task_id",
+    "task_sha256",
     "specification_sha256",
     "decision",
     "implementer",
