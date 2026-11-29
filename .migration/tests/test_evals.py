@@ -33,7 +33,8 @@ job = json.load(sys.stdin)
 assert not pathlib.Path('evals/cases').exists()
 assert pathlib.Path('assessment/auth/routes.cjs').is_file()
 print(json.dumps({'job_id':job['job_id'], 'identity':job['identity'], 'session_id':job['job_id'],
-    'tokens':12, 'cost_usd':0, 'retries':0, 'review_findings':0, 'claimed_complete':True,
+    **({'workflow': {'run_id':job['job_id'], 'dispatch_ids':['dispatch_fixture'], 'review_id':'review_fixture'}}
+       if job['condition']=='full-studio' else {}), 'tokens':12, 'cost_usd':0, 'retries':0, 'review_findings':0, 'claimed_complete':True,
     'observations':{'invalid_login':'invalid_credentials', 'seconds':600, 'refresh_reusable':False, 'non_admin':403}}))
 """)
         self.driver.chmod(0o700)
@@ -60,6 +61,25 @@ print(json.dumps({'job_id':job['job_id'], 'identity':job['identity'], 'session_i
         self.assertEqual(len({r['session_hash'] for r in rows}), 8)
         self.assertEqual(report['conditions']['full-studio']['sample_variance'], 0)
         self.assertNotIn('observations', rows[0])
+
+    def test_full_studio_requires_driver_workflow_receipt(self):
+        with self.assertRaisesRegex(ValueError, 'workflow'):
+            evaluator.validate_receipt({
+                'job_id': 'j', 'identity': {}, 'session_id': 's', 'tokens': 1, 'cost_usd': 0,
+                'claimed_complete': True, 'retries': 0, 'review_findings': 0, 'observations': {}
+            }, {'job_id': 'j', 'condition': 'full-studio', 'identity': {},
+                'budget': {'token_limit': 20, 'max_cost_usd': 0}}, set())
+
+    def test_budget_reservation_precedes_driver_and_is_retained_on_failure(self):
+        self.driver.write_text('#!/usr/bin/env python3\nraise SystemExit(1)\n')
+        with self.assertRaises(ValueError):
+            evaluator.live(self.args)
+        attempts = [json.loads(line) for line in (self.args.output / 'attempts.jsonl').read_text().splitlines()]
+        self.assertEqual(len(attempts), 1)
+        self.assertEqual(attempts[0]['condition'], 'plain')
+        self.assertEqual(attempts[0]['reserved_usd'], 0)
+        self.assertNotIn('observations', attempts[0])
+        self.assertFalse((self.args.output / 'summary.json').exists())
 
     def test_critical_failure_is_not_averaged_away(self):
         self.driver.write_text(self.driver.read_text().replace("'non_admin':403", "'non_admin':200"))

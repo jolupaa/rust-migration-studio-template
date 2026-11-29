@@ -37,10 +37,26 @@ def project_root():
 
 
 def evals_dir(root):
-    for candidate in (root / "evals", root / ".migration/evals", STUDIO / "evals"):
-        if (candidate / "runner/evaluate.py").is_file():
-            return candidate
-    raise ValueError("The evaluation suite is not present in this checkout.")
+    if root != STUDIO:
+        raise ValueError("Run eval with the CLI belonging to the current Git checkout.")
+    manifest_path = runtime.safe(root, distribution.MANIFEST)
+    if manifest_path.is_file():
+        manifest = distribution.parse_manifest(manifest_path.read_bytes())
+        prefix = ".migration/evals/"
+        files = {name: sha for name, sha in manifest["files"].items() if name.startswith(prefix)}
+        if prefix + "runner/evaluate.py" not in files:
+            raise ValueError("The installation manifest has no evaluation runner.")
+        for name, expected in files.items():
+            path = runtime.safe(root, name)
+            if not path.is_file() or distribution.digest(path.read_bytes()) != expected:
+                raise ValueError(f"Installed evaluation file is missing or modified: {name}")
+        return root / ".migration/evals"
+    if (root / ".migration/VERSION").exists():
+        raise ValueError("The installed evaluation suite requires its distribution manifest.")
+    runner = runtime.safe(root, "evals/runner/evaluate.py")
+    if not runner.is_file():
+        raise ValueError("The evaluation suite is missing from the template.")
+    return runner.parent.parent
 
 
 def cmd_deploy(args, root):
@@ -120,12 +136,16 @@ def cmd_test(args, root):
 
 def cmd_eval(args, root):
     runner = evals_dir(root) / "runner/evaluate.py"
-    argv = [sys.executable, str(runner), *args.rest]
+    argv = [sys.executable, "-I", str(runner), *args.rest]
     result = subprocess.run(argv, cwd=root, capture_output=True, text=True)
     try:
         report = json.loads(result.stdout)
     except ValueError:
-        report = {"stdout": result.stdout}
+        if result.returncode == 0:
+            raise ValueError("The evaluator returned success without a JSON report.") from None
+        report = None
+    if result.returncode == 0 and not isinstance(report, dict):
+        raise ValueError("The evaluator returned an invalid report.")
     return {"runner": str(runner), "report": report, "stderr": result.stderr.strip() or None,
             "exit_code": result.returncode}
 
@@ -191,8 +211,10 @@ def main(argv=None):
     except (ValueError, OSError) as error:
         print(json.dumps({"ok": False, "error": str(error)}, indent=2), file=sys.stderr)
         return 1
-    print(json.dumps({"ok": True, "result": result}, indent=2, default=str))
-    return int(result.get("exit_code", 0)) if isinstance(result, dict) else 0
+    exit_code = int(result.get("exit_code", 0)) if isinstance(result, dict) else 0
+    print(json.dumps({"ok": exit_code == 0, "result": result}, indent=2, default=str),
+          file=sys.stderr if exit_code else sys.stdout)
+    return exit_code
 
 
 if __name__ == "__main__":

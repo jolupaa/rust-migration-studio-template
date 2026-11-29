@@ -18,7 +18,8 @@ def git(root, *args):
 
 def template_checkout():
     """Only a template checkout carries the root VERSION file; an installed host keeps it under .migration/."""
-    return (STUDIO / "VERSION").is_file() and (STUDIO / ".git").exists()
+    return ((STUDIO / "VERSION").is_file() and (STUDIO / ".git").exists()
+            and not (STUDIO / ".migration/managed.json").exists())
 
 
 @unittest.skipUnless(template_checkout(), "Runs from the template checkout only")
@@ -126,6 +127,27 @@ class CliTest(unittest.TestCase):
             self.assertIsNone(distribution.managed_destination(name), name)
         _, files = distribution.release(self.source)
         self.assertFalse([name for name in files if "HANDOFF" in name or "relay/" in name])
+
+    def test_host_eval_selects_its_managed_runner(self):
+        self.assertEqual(self.cli("install", str(self.host), "--apply")[0], 0)
+        hosted = self.host / ".migration/scripts/migration.py"
+        project_runner = self.host / "evals/runner/evaluate.py"
+        project_runner.parent.mkdir(parents=True)
+        project_runner.write_text('print("{}")')
+        code, response = self.cli("eval", "--offline", cwd=self.host, script=hosted)
+        self.assertEqual(code, 0, response)
+        self.assertEqual(response["result"]["report"]["kind"], "offline-evaluator-self-test")
+        managed = self.host / ".migration/evals/runner/evaluate.py"
+        managed.write_text('print("{}")')
+        code, response = self.cli("eval", "--offline", cwd=self.host, script=hosted)
+        self.assertNotEqual(code, 0)
+        self.assertFalse(response["ok"])
+
+    def test_failed_evaluator_has_failure_envelope(self):
+        code, response = self.cli("eval", "--live")
+        self.assertNotEqual(code, 0)
+        self.assertFalse(response["ok"])
+        self.assertIn("budget", response["result"]["stderr"].lower())
 
     def test_failures_return_nonzero_json(self):
         code, error = self.cli("update", str(self.host))

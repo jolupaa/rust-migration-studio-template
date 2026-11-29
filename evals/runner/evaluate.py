@@ -1,4 +1,14 @@
-"""Offline evaluator self-tests and separately authorized live model comparisons."""
+"""Score fixed synthetic assessments offline, or compare explicitly authorized live sessions.
+
+Offline self-tests exercise the grading rules with reference and incomplete answers. Live
+assessments measure the driver's submitted observations. A trusted provider driver must
+isolate each session, enforce token, wall-time and billing limits across every subcall
+(including reviewers), and return actual usage. The local harness reserves the per-job cap
+before each invocation and stops after an invalid receipt; it cannot reverse provider charges.
+
+Each full-studio delivery must additionally include workflow.run_id, workflow.dispatch_ids
+and workflow.review_id from its isolated studio run. These are driver attestations.
+"""
 import argparse
 import hashlib
 import json
@@ -6,12 +16,14 @@ import math
 import os
 from pathlib import Path
 import re
+import signal
 import statistics
 import subprocess
 import sys
 import tempfile
 import time
 import uuid
+from decimal import Decimal
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -156,8 +168,20 @@ def seed_repo(directory, files):
 
 
 def validate_receipt(receipt, job, sessions):
-    if not isinstance(receipt, dict) or set(receipt) != {'job_id', 'session_id', 'identity', 'tokens', 'cost_usd',
-                                                          'claimed_complete', 'retries', 'review_findings', 'observations'}:
+    fields = {'job_id', 'session_id', 'identity', 'tokens', 'cost_usd', 'claimed_complete',
+              'retries', 'review_findings', 'observations'}
+    if job['condition'] == 'full-studio':
+        fields.add('workflow')
+        workflow = receipt.get('workflow') if isinstance(receipt, dict) else None
+        valid_id = re.compile(r'[a-zA-Z0-9_.:-]{1,160}')
+        if (not isinstance(workflow, dict) or set(workflow) != {'run_id', 'dispatch_ids', 'review_id'}
+                or any(not isinstance(workflow[k], str) or not valid_id.fullmatch(workflow[k])
+                       for k in ('run_id', 'review_id'))
+                or not isinstance(workflow['dispatch_ids'], list) or not workflow['dispatch_ids']
+                or not all(isinstance(s, str) and valid_id.fullmatch(s) for s in workflow['dispatch_ids'])
+                or len(set(workflow['dispatch_ids'])) != len(workflow['dispatch_ids'])):
+            raise ValueError('Expected a full-studio workflow receipt with run, dispatch and review IDs')
+    if not isinstance(receipt, dict) or set(receipt) != fields:
         raise ValueError('Invalid driver receipt')
     if receipt['job_id'] != job['job_id'] or receipt['identity'] != job['identity']:
         raise ValueError('Driver used a different job, model, tools or revision')
@@ -192,12 +216,41 @@ def summary(rows):
     return result
 
 
+def run_driver(driver, host, job):
+    with tempfile.TemporaryFile() as answer:
+        proc = subprocess.Popen([str(driver)], cwd=host, stdin=subprocess.PIPE, stdout=answer,
+                                stderr=subprocess.DEVNULL, start_new_session=os.name == 'posix')
+        try:
+            proc.communicate(json.dumps(job).encode(), timeout=job['budget']['seconds'])
+        finally:
+            if os.name == 'posix':
+                try:
+                    os.killpg(proc.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+            elif proc.poll() is None:
+                proc.kill()
+            proc.wait()
+        if proc.returncode or answer.tell() > 65536:
+            raise ValueError('Driver returned an invalid delivery for ' + job['condition'])
+        answer.seek(0)
+        return answer.read()
+
+
+def append_record(path, value):
+    with path.open('a', encoding='utf-8') as stream:
+        stream.write(json.dumps(value) + '\n')
+        stream.flush()
+        os.fsync(stream.fileno())
+
+
 def live(args):
     if not (args.approve_model_runs and args.config and args.driver and args.output and args.total_budget_usd is not None):
         raise ValueError('Live calls require an explicit budget, --approve-model-runs, --config, --driver and --output')
     config, external = config_for(args.config)
     count = len(config['cases']) * len(CONDITIONS) * config['repetitions']
-    if not math.isfinite(args.total_budget_usd) or args.total_budget_usd < count * config['max_cost_usd']:
+    if (not math.isfinite(args.total_budget_usd)
+            or Decimal(str(args.total_budget_usd)) < count * Decimal(str(config['max_cost_usd']))):
         raise ValueError('Total budget cannot cover the configured worst-case session sum')
     driver = args.driver.resolve(strict=True)
     if not driver.is_file() or not os.access(driver, os.X_OK):
@@ -205,38 +258,39 @@ def live(args):
     # Reserve the output once. A failed or interrupted run is kept for inspection.
     args.output.mkdir(mode=0o700)
     selected = cases()
-    sessions, rows = set(), []
+    sessions, rows, workflow_runs = set(), [], set()
     record = {k: v for k, v in config.items() if k != 'external_skill'}
-    record['driver_sha256'] = digest(driver.read_bytes())
+    record.update(driver_sha256=digest(driver.read_bytes()), total_budget_usd=args.total_budget_usd,
+                  planned_sessions=count, budget_scope='per session including delegated work')
     (args.output / 'config.json').write_text(json.dumps(record, indent=2))
     for cid in config['cases']:
         spec = selected[cid]
+        source = inputs(spec)
+        fixture_hash = digest(json.dumps(source, sort_keys=True).encode())
+        skill_text = (STUDIO / 'skills' / SKILLS[cid] / 'SKILL.md').read_text(encoding='utf-8')
         for rep in range(config['repetitions']):
             # Rotate condition order to reduce systematic warm-up/order effects.
             for offset in range(len(CONDITIONS)):
                 condition = CONDITIONS[(rep + offset) % len(CONDITIONS)]
                 with tempfile.TemporaryDirectory(prefix='migration-eval-') as tmp:
                     host = Path(tmp)
-                    revision = seed_repo(host, inputs(spec))
+                    revision = seed_repo(host, source)
                     identity = {k: config[k] for k in ('provider', 'model', 'model_version', 'tools')}
                     identity['start_commit'] = revision
-                    skill = STUDIO / 'skills' / SKILLS[cid] / 'SKILL.md'
-                    instructions = external if condition == 'external-skills' else (
-                        skill.read_text() if condition == 'migration-skills' else '')
+                    instructions = {'external-skills': external, 'migration-skills': skill_text}.get(condition, '')
                     job = {'job_id': uuid.uuid4().hex, 'identity': identity, 'condition': condition,
                            'task': spec['task'], 'keys': [c['key'] for c in spec['checks']],
                            'skill_text': instructions,
                            'budget': {k: config[k] for k in ('seconds', 'token_limit', 'max_cost_usd')}}
-                    # The trusted provider driver isolates the model from the evaluator host.
-                    # Its cwd contains only public case inputs and their immutable base commit.
+                    if condition == 'full-studio':
+                        job['workflow_required'] = ['run_id', 'dispatch_ids', 'review_id']
+                    attempt = dict(case=cid, job_id=job['job_id'], condition=condition, repetition=rep + 1,
+                                   start_commit=revision, fixture_sha256=fixture_hash,
+                                   prompt_sha256=digest(json.dumps(job, sort_keys=True).encode()),
+                                   reserved_usd=config['max_cost_usd'])
+                    append_record(args.output / 'attempts.jsonl', attempt)
                     stamp = time.monotonic()
-                    with tempfile.TemporaryFile() as answer:
-                        proc = subprocess.run([str(driver)], cwd=host, input=json.dumps(job).encode(), stdout=answer,
-                                              stderr=subprocess.DEVNULL, timeout=config['seconds'], check=False)
-                        if proc.returncode != 0 or answer.tell() > 65536:
-                            raise ValueError(f'{condition} driver returned an invalid delivery for {cid}')
-                        answer.seek(0)
-                        raw = answer.read()
+                    raw = run_driver(driver, host, job)
                     elapsed = time.monotonic() - stamp
                     receipt = strict_load(raw)
                     validate_receipt(receipt, job, sessions)
@@ -247,9 +301,15 @@ def live(args):
                     row = dict(scored, case=cid, condition=condition, repetition=rep + 1, seconds=round(elapsed, 4),
                                session_hash=digest(receipt['session_id'].encode()), start_commit=revision,
                                false_completion=receipt['claimed_complete'] and not scored['accepted'])
+                    row.update(job_id=job['job_id'], receipt_sha256=digest(raw))
+                    if condition == 'full-studio':
+                        workflow = receipt['workflow']
+                        if workflow['run_id'] in workflow_runs:
+                            raise ValueError('Expected a fresh full-studio workflow for each session')
+                        workflow_runs.add(workflow['run_id'])
+                        row['workflow'] = {k: workflow[k] for k in ('run_id', 'dispatch_ids', 'review_id')}
                     row.update({k: receipt[k] for k in ('tokens', 'cost_usd', 'retries', 'review_findings')})
-                    with (args.output / 'samples.jsonl').open('a', encoding='utf-8') as target:
-                        target.write(json.dumps(row) + '\n')
+                    append_record(args.output / 'samples.jsonl', row)
                     rows.append(row)
     report = {'kind': 'controlled-live-assessment', 'conditions': summary(rows),
               'accepted': all(row['accepted'] for row in rows)}
