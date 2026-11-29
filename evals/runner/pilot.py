@@ -47,6 +47,7 @@ QUILL = product(9, 'SKU-9', 'Quill')
 # that must roll back as a whole (the final listing proves nothing partial was stored).
 DB_EXPECTED = [
     ('page-1', 'GET', '?limit=2', None, 200, {'items': [APPLE, MALAGA], 'next_offset': 2}),
+    ('trailing-slash', 'GET', '/?limit=2', None, 200, {'items': [APPLE, MALAGA], 'next_offset': 2}),
     ('page-2', 'GET', '?limit=2&offset=2', None, 200, {'items': [OAK, ZEBRA], 'next_offset': None}),
     ('bad-limit', 'GET', '?limit=abc', None, 400, {'error': 'invalid_page'}),
     ('limit-too-large', 'GET', '?limit=51', None, 400, {'error': 'invalid_page'}),
@@ -69,7 +70,9 @@ DB_EXPECTED = [
 def service(command, cwd, extra_env=None):
     with tempfile.TemporaryDirectory() as tmp:
         port_file = Path(tmp) / 'port'
-        env = {**os.environ, **(extra_env or {}), 'PORT_FILE': str(port_file), 'NEXT_TELEMETRY_DISABLED': '1'}
+        env = os.environ.copy()
+        env.pop('DATABASE_URL', None)
+        env.update(extra_env or {}, PORT_FILE=str(port_file), NEXT_TELEMETRY_DISABLED='1')
         # A port file avoids guessing a free port between allocation and bind.
         process = subprocess.Popen(command, cwd=cwd, env=env, stdout=sys.stderr, start_new_session=(os.name == 'posix'))
         try:
@@ -100,43 +103,54 @@ def container_engine(preferred=None):
     return next((engine for engine in ([preferred] if preferred else ['podman', 'docker']) if shutil.which(engine)), None)
 
 
+def local_engine(engine):
+    if engine == 'docker':
+        return ['docker', '--context', 'default']
+    if engine == 'podman':
+        return ['podman', '--remote=false']
+    raise ValueError(f'Unsupported container engine: {engine}')
+
+
 @contextmanager
 def postgres(engine):
     """Start a throwaway PostgreSQL on loopback; yield a function that creates and seeds one database per app."""
     password = secrets.token_hex(16)
-    env = {**os.environ, 'POSTGRES_PASSWORD': password}  # passed by name so it never appears in argv
-    started = subprocess.run([engine, 'run', '-d', '--rm', '-e', 'POSTGRES_PASSWORD', '-p', '127.0.0.1::5432',
-                              POSTGRES_IMAGE], env=env, capture_output=True, text=True, timeout=900)
+    engine_cmd = local_engine(engine)
+    # Ignore remote contexts and service selectors inherited from the operator's shell.
+    env = {key: value for key, value in os.environ.items()
+           if key not in {'DOCKER_HOST', 'DOCKER_CONTEXT', 'CONTAINER_HOST', 'CONTAINER_CONNECTION'}}
+    started = subprocess.run([*engine_cmd, 'run', '-d', '--rm', '-e', 'POSTGRES_PASSWORD', '-p', '127.0.0.1::5432',
+                              POSTGRES_IMAGE], env={**env, 'POSTGRES_PASSWORD': password}, capture_output=True, text=True, timeout=900)
     if started.returncode:
         raise RuntimeError(f'{engine} could not start PostgreSQL: {started.stderr.strip()[-300:]}')
     container = started.stdout.strip()
     try:
         until = time.monotonic() + 90
         # TCP readiness: the image's init-time server listens on the Unix socket only.
-        while subprocess.run([engine, 'exec', container, 'pg_isready', '-q', '-h', '127.0.0.1', '-U', 'postgres'],
-                             capture_output=True, timeout=30).returncode:
+        while subprocess.run([*engine_cmd, 'exec', container, 'pg_isready', '-q', '-h', '127.0.0.1', '-U', 'postgres'],
+                             env=env, capture_output=True, timeout=30).returncode:
             if time.monotonic() > until:
                 raise RuntimeError('PostgreSQL did not become ready within 90 s')
             time.sleep(.5)
-        port = subprocess.run([engine, 'port', container, '5432/tcp'], capture_output=True, text=True,
+        port = subprocess.run([*engine_cmd, 'port', container, '5432/tcp'], env=env, capture_output=True, text=True,
                               check=True, timeout=30).stdout.splitlines()[0].rsplit(':', 1)[1]
-        psql = [engine, 'exec', '-i', container, 'psql', '-q', '-v', 'ON_ERROR_STOP=1', '-U', 'postgres']
+        psql = [*engine_cmd, 'exec', '-i', container, 'psql', '-q', '-v', 'ON_ERROR_STOP=1', '-U', 'postgres']
 
         def database(name):
             # ICU root collation: the same order on every host, independent of the image's glibc locale data.
             subprocess.run(psql + ['-c', f"CREATE DATABASE {name} TEMPLATE template0 LOCALE_PROVIDER icu "
-                                         "ICU_LOCALE 'und'"], capture_output=True, check=True, timeout=60)
-            subprocess.run(psql + ['-d', name], input=SCHEMA.read_bytes(), capture_output=True, check=True, timeout=60)
+                                         "ICU_LOCALE 'und'"], env=env, capture_output=True, check=True, timeout=60)
+            subprocess.run(psql + ['-d', name], env=env, input=SCHEMA.read_bytes(), capture_output=True, check=True, timeout=60)
             return f'postgres://postgres:{password}@127.0.0.1:{port}/{name}'
         yield database
     finally:
-        subprocess.run([engine, 'rm', '-f', container], capture_output=True, timeout=60)
+        subprocess.run([*engine_cmd, 'rm', '-f', container], env=env, capture_output=True, check=True, timeout=60)
 
 
-def call(base, method, path, body=None):
+def call(base, method, path, body=None, media_type='application/json'):
     data = None if body is None else json.dumps(body).encode()
     request = urllib.request.Request(base + path, data=data, method=method,
-                                     headers={'Content-Type': 'application/json'} if data else {})
+                                     headers={'Content-Type': media_type} if data else {})
     try:
         response = urllib.request.urlopen(request, timeout=10)
     except urllib.error.HTTPError as error:
@@ -152,6 +166,13 @@ def call(base, method, path, body=None):
 
 def check_db(base):
     outcomes = {}
+    sample = {'sku': 'TEXT-ONLY', 'name': 'Sample'}
+    for name, suffix, data in [('create-requires-json', '', sample),
+                               ('batch-requires-json', '/batch', {'items': [sample]})]:
+        observed = call(base, 'POST', '/api/products' + suffix, data, 'text/plain')
+        if observed != [400, 'application/json', {'error': 'invalid_product'}]:
+            raise ValueError(f'database {name} contract mismatch: {observed!r}')
+        outcomes[name] = observed
     for name, method, suffix, body, status, expected in DB_EXPECTED:
         observed = call(base, method, '/api/products' + suffix, body)
         if observed != [status, 'application/json', expected]:
@@ -181,7 +202,13 @@ SERVER_ONLY = ('axum', 'tokio', 'hyper', 'leptos', 'sqlx', 'tower')
 
 def wasm_shared_core():
     """Gate E for the pilot: the portable crate compiles for wasm32 and pulls in no server-only dependency."""
-    if subprocess.run(['rustup', 'target', 'list', '--installed'], capture_output=True, text=True).stdout.split().count('wasm32-unknown-unknown') == 0:
+    if not shutil.which('rustup'):
+        return 'unmeasured', 'rustup unavailable to check wasm32 target'
+    targets = subprocess.run(['rustup', 'target', 'list', '--installed'], cwd=REPLACEMENT,
+                             capture_output=True, text=True, timeout=30)
+    if targets.returncode:
+        return 'failed', 'rustup target discovery failed'
+    if 'wasm32-unknown-unknown' not in targets.stdout.split():
         return 'unmeasured', 'wasm32-unknown-unknown target not installed'
     check = subprocess.run(['cargo', 'check', '--locked', '-p', 'catalog-domain', '--target', 'wasm32-unknown-unknown'],
                            cwd=REPLACEMENT, capture_output=True, text=True, timeout=600)
@@ -224,14 +251,25 @@ def run(binary, browser, engine=None):
                               'wasm32-shared-core': wasm, 'wasm-csr-app': 'unmeasured', 'postgresql': pg}}
 
 
-if __name__ == '__main__':
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--binary', type=Path, default=REPLACEMENT / 'target/debug/catalog')
     parser.add_argument('--browser', type=Path, help='Optional path to a Chromium executable')
     parser.add_argument('--container-engine', choices=['podman', 'docker'],
                         help='Engine for the disposable PostgreSQL (default: podman, else docker; none: unmeasured)')
-    args = parser.parse_args()
+    parser.add_argument('--require-platform', action='append', default=[],
+                        choices=['linux-backend', 'chromium-ssr-web', 'wasm32-shared-core', 'postgresql'],
+                        help='Return a failure if the specified pilot platform is unmeasured (repeatable)')
+    args = parser.parse_args(argv)
     try:
-        print(json.dumps(run(args.binary, args.browser, args.container_engine), ensure_ascii=False, indent=2))
+        report = run(args.binary, args.browser, args.container_engine)
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+        outcomes = report['platforms']
+        return int('failed' in outcomes.values() or any(outcomes[p] != 'passed' for p in args.require_platform))
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
-        sys.exit(str(exc))
+        print(str(exc), file=sys.stderr)
+        return 1
+
+
+if __name__ == '__main__':
+    sys.exit(main())

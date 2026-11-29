@@ -13,9 +13,11 @@ Deterministic harness tests and controlled agent evaluations are separate.
 - `runner/pilot.py` — starts both catalog apps on loopback and compares five API contract cases and five browser
   journeys (`runner/browser.mjs`, Playwright). With podman or docker it also starts a disposable PostgreSQL 17.12
   (pinned by digest, loopback only, random password, removed afterwards), seeds one database per app from
-  `fixtures/catalog/db/schema.sql` and runs eleven ordered database cases against both: collation order, null versus
+  `fixtures/catalog/db/schema.sql` and runs fourteen database cases against both: collation order, null versus
   omitted fields, offset pagination, page validation, unique-constraint errors, a batch transaction that must roll back
-  whole, and identity values consumed by failed inserts. It reports each platform as `passed` or `unmeasured`.
+  whole, identity values consumed by failed inserts, JSON media types and trailing-slash URLs. An executed check failure exits nonzero. A missing engine or WASM target is reported as `unmeasured`.
+  Use `--require-platform postgresql --require-platform wasm32-shared-core` to make either missing capability fail the run, as CI does.
+  The pilot selects a local container engine and passes only its disposable database URLs to the apps.
 - `results/` — recorded runs with commit, toolchain and command.
 
 ```bash

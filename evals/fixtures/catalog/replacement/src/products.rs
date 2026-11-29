@@ -1,7 +1,7 @@
 //! Products CRUD over PostgreSQL (pilot R-07): the replacement for `legacy/products.cjs`, mounted only when
 //! `DATABASE_URL` is set. Ordering stays in SQL (database collation), duplicates are detected by the unique constraint
 //! (SQLSTATE 23505) rather than a pre-check, so identity values are consumed exactly as in the legacy app.
-use axum::{Json, Router, body::Bytes, extract::{RawQuery, State}, http::StatusCode, routing::{get, post}};
+use axum::{Json, Router, body::Bytes, extract::{RawQuery, State}, http::{header::CONTENT_TYPE, HeaderMap, StatusCode}, routing::{get, post}};
 use serde_json::{Value, json};
 use sqlx::{PgExecutor, PgPool, Row, postgres::PgRow};
 
@@ -81,8 +81,17 @@ async fn list(State(pool): State<PgPool>, RawQuery(query): RawQuery) -> Reply {
     }
 }
 
-async fn create(State(pool): State<PgPool>, body: Bytes) -> Reply {
-    let Some(item) = serde_json::from_slice::<Value>(&body).ok().as_ref().and_then(valid) else {
+// Express parses JSON only for application/json requests. Other media types leave the body unset.
+fn json_body(headers: &HeaderMap, body: &[u8]) -> Option<Value> {
+    let media_type = headers.get(CONTENT_TYPE)?.to_str().ok()?.split(';').next()?.trim();
+    if !media_type.eq_ignore_ascii_case("application/json") {
+        return None;
+    }
+    serde_json::from_slice(body).ok()
+}
+
+async fn create(State(pool): State<PgPool>, headers: HeaderMap, body: Bytes) -> Reply {
+    let Some(item) = json_body(&headers, &body).as_ref().and_then(valid) else {
         return invalid_product();
     };
     match insert(&pool, &item).await {
@@ -92,9 +101,8 @@ async fn create(State(pool): State<PgPool>, body: Bytes) -> Reply {
 }
 
 /// All or nothing: one transaction for the whole batch; dropping it uncommitted rolls back.
-async fn batch(State(pool): State<PgPool>, body: Bytes) -> Reply {
-    let items: Option<Vec<NewProduct>> = serde_json::from_slice::<Value>(&body)
-        .ok()
+async fn batch(State(pool): State<PgPool>, headers: HeaderMap, body: Bytes) -> Reply {
+    let items: Option<Vec<NewProduct>> = json_body(&headers, &body)
         .as_ref()
         .and_then(|body| body.get("items"))
         .and_then(Value::as_array)
@@ -120,6 +128,8 @@ async fn batch(State(pool): State<PgPool>, body: Bytes) -> Reply {
 pub fn routes(pool: PgPool) -> Router {
     Router::new()
         .route("/api/products", get(list).post(create))
+        .route("/api/products/", get(list).post(create))
         .route("/api/products/batch", post(batch))
+        .route("/api/products/batch/", post(batch))
         .with_state(pool)
 }

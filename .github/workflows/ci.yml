@@ -60,7 +60,9 @@ jobs:
         run: npm ci && node node_modules/playwright-core/cli.js install --with-deps chromium-headless-shell
       - name: Compare legacy and replacement
         # Docker is preinstalled on ubuntu-latest; the pilot starts and removes its own PostgreSQL container.
-        run: python evals/runner/pilot.py --container-engine docker | tee pilot-result.json
+        run: |
+          python evals/runner/pilot.py --container-engine docker --require-platform postgresql --require-platform wasm32-shared-core > pilot-result.json
+          cat pilot-result.json
       - uses: actions/upload-artifact@v4
         with:
           name: pilot-result
