@@ -10,9 +10,8 @@
 4. **Plan**: `migration.py plan` proposes characterization and review contracts in `migration-project/plan/tasks.json`.
    The director adds implementation contracts (see `.migration/templates/task-contract.json`).
 5. **Dispatch**: `migration.py dispatch <task>` registers the graph in Orca and starts one worker in an isolated
-   worktree, if its prerequisites are accepted, its base SHA is HEAD and its write scope overlaps no active worker.
-6. **Review and accept**: a different session reviews the diff and evidence and writes an acceptance report
-   (`.migration/templates/verification-report.md`); `migration.py accept <task> <report.json>` records it.
+   worktree, if its prerequisites are accepted, its approved application base still matches HEAD and its write scope overlaps no active worker.
+6. **Review and accept**: a separate QA task reviews the diff and evidence and returns the acceptance report checksum in its Orca completion result (see [the orchestration guide](ORCHESTRATION.md)). Then `migration.py accept <task> <report.json>` records it.
 7. **Track**: `migration.py status` regenerates `migration-project/status.md`; `migration.py release-gate` checks
    integrated parity and readiness.
 

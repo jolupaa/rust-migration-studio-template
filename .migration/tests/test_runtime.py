@@ -274,12 +274,13 @@ class AcceptanceTests(Fixture):
         evidence.write_text("ok\n")
         import hashlib
         report = {"task_id":"A","source_commit":self.sha,"integrated_commit":self.sha,"result":"accepted",
-                  "implementer":"ctx_new","reviewer":"qa-session",
+                  "implementer":"ctx_new","reviewer":"ctx_review","review_task":"QA-A",
                   "checks":[{"artifact":"migration-project/reports/A-check.txt","exit_code":0,
                              "sha256":hashlib.sha256(b"ok\n").hexdigest()}]}
         report.update(changes)
         path = self.root/"migration-project/reports/A-acceptance.json"
         path.write_text(json.dumps(report))
+        self.api.tasks[2]["result"] = "review-sha256 " + hashlib.sha256(path.read_bytes()).hexdigest()
         return "migration-project/reports/A-acceptance.json"
 
     def setUp(self):
@@ -287,8 +288,28 @@ class AcceptanceTests(Fixture):
         self.stack.enter_context(patch("runtime.integrated",return_value=self.sha))
         self.contract("A",["backend/**"])
         self.contract("C",["client/**"],["A"])
+        self.contract("QA-A", ["migration-project/reports/**"], ["A"])
+        self.contracts[-1].update(role="qa", review_of="A")
         runtime.start_here(self.root)
         runtime.dispatch_task(self.root,"A")
+        self.api.tasks[2]["status"] = "completed"
+        self.api.workers.append({"taskId": "task_3", "dispatchId":"ctx_review",
+                                 "dispatchStatus":"completed", "terminalState":"released"})
+
+    def test_review_must_be_confirmed_by_its_own_dispatch(self):
+        self.api.tasks[0]["status"] = "completed"
+        report = self.report()
+        self.api.tasks[2]["result"] = "changes requested"
+        with self.assertRaisesRegex(ValueError, "review"):
+            runtime.accept(self.root, "A", report)
+        self.assertFalse(runtime.state_for(self.root)["accepted"])
+
+    def test_review_prerequisite_only_requires_delivery(self):
+        self.api.workers.pop()
+        self.api.tasks[0]["status"] = "completed"
+        self.api.tasks[2]["status"] = "ready"
+        runtime.validate.return_value["roles"]["qa"] = runtime.validate.return_value["roles"]["rust"]
+        self.assertEqual(runtime.dispatch_task(self.root, "QA-A")["task_id"], "task_3")
 
     def test_accept_requires_completed_native_task(self):
         with self.assertRaisesRegex(ValueError,"completed"):

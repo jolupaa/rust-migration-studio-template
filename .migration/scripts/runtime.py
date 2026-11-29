@@ -368,10 +368,15 @@ def start(args,root):
 
 
 def spec(contract):
+    review = ""
+    if "review_of" in contract:
+        review = ("Read docs/ORCHESTRATION.md or .migration/docs/ORCHESTRATION.md for acceptance JSON. "
+                  "Put the exact line 'review-sha256 <lowercase SHA-256 of report bytes>' in your "
+                  "successful Orca worker_done result only after independently accepting the delivery. ")
     return ("Migration Studio task. Follow AGENTS.md, .migration/agents/" +contract["role"]+
             ".md and the studio protocols. Use only the assigned paths. Read the approved references at "
             "the stated commits. Return your SHA, paths, commands, exit codes, evidence and blockers via "
-            "Orca worker_done. Only the director dispatches or integrates.\n\n"+encoded(contract).decode())
+            "Orca worker_done. Only the director dispatches or integrates." + (" " + review if review else "") + "\n\n"+encoded(contract).decode())
 
 
 def task_map(tasks):
@@ -499,8 +504,12 @@ def dispatch_task(root,key):
         if any(worker["taskId"] == row["id"] for worker in workers):
             raise ValueError("A Dispatch attempt already exists. Inspect its receipt before any retry.")
         for dep in contract["dependencies"]:
+            # An independent review consumes delivery of the item it reviews.
+            # Downstream implementation still requires the director's acceptance.
+            if contract.get("review_of") == dep and contract["role"] == "qa" and known[dep]["status"] == "completed":
+                continue
             prior = state["accepted"].get(dep)
-            if known[dep]["status"] != "completed" or not prior or acceptance(root,by_id[dep],prior["path"]) != prior["digest"]:
+            if known[dep]["status"] != "completed" or not prior or not prior.get("review_dispatch") or acceptance(root,by_id[dep],prior["path"]) != prior["digest"]:
                 raise ValueError(f"Unaccepted or incomplete prerequisite {dep}.")
         if row["status"] != "ready":
             raise ValueError(f"Native task is {row['status']}; it must be ready.")
@@ -545,7 +554,12 @@ def adopt_run(root,state):
     previous = state.get("director")
     if not previous or previous == actor():
         return
-    for entry in orca(root,"agent","list")["agents"]:
+    listing = orca(root, "agent", "list")
+    if listing.get("truncated"):
+        raise ValueError("The agent listing is incomplete. The previous director's absence cannot be confirmed.")
+    if previous.startswith("term_"):
+        raise ValueError("Verify the recorded director terminal in Orca before moving its session journal.")
+    for entry in listing["agents"]:
         if entry.get("orcaSessionId") == previous and entry.get("state") not in IDLE_AGENT_STATES:
             raise ValueError("The recorded director session is still active. Resume from that session.")
     state["director"] = None
@@ -570,7 +584,24 @@ def accept(root,key,path):
             raise ValueError(f"Report implementer is not a dispatch Orca recorded for {key}.")
         if report.get("reviewer") in dispatches:
             raise ValueError(f"Reviewer of {key} is one of its own dispatches; an independent session must review.")
-        state["accepted"][key] = {"path":path,"digest":acceptance(root,by_id[key],path)}
+        review_task = by_id.get(report.get("review_task"))
+        if not review_task or review_task.get("review_of") != key or review_task["role"] != "qa":
+            raise ValueError("Acceptance needs a separate QA contract naming the delivered task in review_of.")
+        authorized = review_task["authorized_paths"]
+        if not path.startswith("migration-project/reports/") or not any(
+                scope == path or scope.endswith("/**") and path.startswith(scope[:-2]) for scope in authorized):
+            raise ValueError("Acceptance report must be inside the QA review contract's authorized paths.")
+        native_review = known[review_task["id"]]
+        reviewer = report.get("reviewer")
+        reviewed = any(w.get("taskId") == native_review["id"] and w.get("dispatchId") == reviewer
+                       and w.get("dispatchStatus") == "completed" for w in workers)
+        file_hash = hashlib.sha256(safe(root, path).read_bytes()).hexdigest()
+        acknowledgment = "review-sha256 " + file_hash
+        if (not reviewed or native_review["status"] != "completed" or
+                acknowledgment not in (native_review.get("result") or "").splitlines()):
+            raise ValueError("The completed independent review must return the report checksum in its Orca result.")
+        state["accepted"][key] = {"path":path, "digest":acceptance(root,by_id[key],path),
+                                  "review_dispatch":reviewer}
         save(root,state)
         return {"task":key,"accepted":path}
 
@@ -613,7 +644,9 @@ def resume(root,adopt=False):
                 prior = state["accepted"].get(key)
                 if prior:
                     try:
-                        valid = acceptance(root,contract,prior["path"]) == prior["digest"]
+                        valid = (row.get("status") == "completed" and row.get("spec") == spec(contract)
+                                 and prior.get("review_dispatch") and
+                                 acceptance(root,contract,prior["path"]) == prior["digest"])
                     except (ValueError,OSError):
                         valid = False
                     entry["state"] = "accepted" if valid else "acceptance_stale"

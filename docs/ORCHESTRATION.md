@@ -7,10 +7,10 @@ Orca is the source of truth for live Runs, tasks, dependencies, workers and mess
 - Each contract becomes one native Orca task, titled with the contract ID, with its dependencies as task deps.
   A contract that changes after registration is refused; issue a new contract ID instead.
 - `dispatch` starts a worker only when: the native task is `ready`; every prerequisite is completed in Orca **and**
-  independently accepted with unchanged evidence; the base SHA equals HEAD; the contract needs no owner approval;
+  independently accepted with unchanged evidence; HEAD descends from the approved base with identical application content; the contract needs no owner approval;
   the active worker count is below `max_workers`; and its paths overlap no active worker's scope.
 - Lost, unverifiable or unmanaged workers count against capacity and block overlapping scopes.
-- Every Orca mutation is journaled first. An unconfirmed receipt stops further mutations until `resume` matches it
+- The adapter journals new Run, director, task and worker creation before calling Orca. An unconfirmed receipt stops further mutations until `resume` matches it
   against live Orca state.
 - `resume --adopt` hands a Run to a new director session only when the recorded session is no longer active.
 
@@ -19,3 +19,27 @@ Lifecycle: `planned → ready → dispatched → implemented → verifying → v
 Red-team campaigns (`.migration/workflows/red-team.md`) run as `redteam` contracts scoped to test paths; findings
 come back to the director, who issues fix contracts to the owning role.
 See `.migration/integrations/orca/README.md` for the exact commands used.
+
+
+## Accept a completed delivery
+
+Give the QA reviewer a separate contract with `"review_of": "IMPLEMENT-01"`, name that task in its dependencies and assign a specific JSON report under `migration-project/reports/`. A review may start once its subject has completed in Orca. Other dependencies still need acceptance. Commit the scope and read-only references so the worker can see them in its new worktree. Record-only commits may advance HEAD while preserving the approved application tree.
+
+The reviewer inspects the actual diff, evidence, exit codes and specification at the integrated revision. For an accepted delivery, write a report with this shape. Substitute real dispatch IDs, commit IDs and file digests.
+
+```json
+{
+  "task_id": "IMPLEMENT-01",
+  "review_task": "QA-01",
+  "source_commit": "<source SHA>",
+  "integrated_commit": "<integrated code SHA>",
+  "result": "accepted",
+  "implementer": "<implementation Dispatch ID>",
+  "reviewer": "<QA Dispatch ID>",
+  "checks": [
+    {"artifact": "migration-project/reports/check.json", "exit_code": 0, "sha256": "<artifact SHA-256>"}
+  ]
+}
+```
+
+Return a line of the form `review-sha256 <64 lowercase hex digits>` in the successful QA worker result. Calculate the digest from the exact report file bytes. The director brings the unchanged report and evidence into its checkout and runs `migration.py accept IMPLEMENT-01 migration-project/reports/QA-01.json`. Reports from earlier builds without a completed reviewer dispatch need a fresh review. This native task handoff and the feature/platform parity review are separate records.

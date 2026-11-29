@@ -89,6 +89,10 @@ def load_tasks(root):
             require(isinstance(specialty, dict) and all(isinstance(specialty.get(k), str) and specialty[k].strip()
                     for k in ("identity", "responsibility", "finish_when")), f"Incomplete specialist declaration in {ident}")
         dag[ident] = strings(task, "dependencies", True)
+        if "review_of" in task:
+            require(task["role"] == "qa" and task["review_of"] in dag[ident] and
+                    all(path.startswith("migration-project/reports/") for path in task["authorized_paths"]),
+                    "A dependent review needs a QA contract, a named prerequisite and report-only writes")
         require(len(dag[ident]) == len(set(dag[ident])), f"Duplicate dependencies in {ident}")
     for deps in dag.values():
         require(all(v in dag for v in deps), "Unknown task dependency")
@@ -125,9 +129,9 @@ def plan(args, root):
                           "acceptance_criteria": ["A reviewer can replay the scoped tests and compare to source behavior"],
                           "verification": [{"argv": ["git", "cat-file", "-e", f"{sha}:{feature['source_path']}"], "expect_exit": 0}]})
         if review_id not in existing:
-            tasks.append({**common, "id": review_id, "role": "analyst", "dependencies": [baseline_id],
+            tasks.append({**common, "id": review_id, "role": "qa", "review_of": baseline_id, "dependencies": [baseline_id],
                           "objective": f"Review the characterization and remaining uncertainties for {feature['label']}.",
-                          "authorized_paths": [f"{PROJECT}/reports/{review_id}.md"],
+                          "authorized_paths": [f"{PROJECT}/reports/{review_id}.json"],
                           "skills": ["feature-specification-extraction"],
                           "deliverables": ["Independent review of behavioral coverage and specific remaining gaps"],
                           "acceptance_criteria": ["Check source behavior against assertions and return findings for uncovered cases"],

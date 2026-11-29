@@ -18,4 +18,4 @@ a matching live object. A lost receipt makes the next call stop and ask for `res
 
 Studio lifecycle states (`planned … integrated`) are recorded in `migration-project/`; they are not Orca task statuses.
 Orca's task status (`ready`, `completed`, …) only tells the studio whether a native task exists and has finished.
-Verified on Orca 1.4.278.
+Run creation, current Run lookup and dependent task registration were exercised on Orca 1.4.278. Worker launch and acceptance have automated adapter coverage. See the verification report for live execution scope.
