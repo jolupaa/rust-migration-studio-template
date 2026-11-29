@@ -90,6 +90,21 @@ def prepare(host):
                     "an empty list. Unknown and repeated categories return HTTP 400 with invalid_category.\n\n"
                     "The shared evaluator asserts status, media type and complete response bodies for all five inputs.\n")
     versions = {tool: command(host, tool, "--version") for tool in ("node", "npm", "rustc", "cargo")}
+    graph_path = project / "plan/tasks.json"
+    graph = json.loads(graph_path.read_bytes())
+    task = {
+        "schema_version": 1, "id": "PORT-READ-ONLY-CATALOG", "feature_ids": [fid], "role": "rust",
+        "objective": "Preserve the public catalog listing and query behavior in Axum.",
+        "source_commit": index["source_commit"], "base_commit": index["source_commit"], "dependencies": [],
+        "authorized_paths": ["replacement/**"], "read_only_references": ["migration-project/" + feature["specification"]],
+        "skills": ["express-to-axum"], "constraints": ["Read-only route; synthetic fixtures only"],
+        "deliverables": ["Rust listing and error responses"], "acceptance_criteria": ["Five exact HTTP contract cases"],
+        "verification": [{"argv": ["python3", "-B", CHECK, "check", "target"], "expect_exit": 0}], "approval_required": False
+    }
+    graph["tasks"].append(task)
+    write(graph_path, graph)
+    git(host, "add", "migration-project")
+    git(host, "commit", "-qm", "Freeze HTTP contract and verification before integration")
     receipts = {}
     for kind in ("baseline", "target"):
         if kind == "target":
@@ -102,19 +117,6 @@ def prepare(host):
                       "--tool-version", ", ".join(f"{k} {versions[k]}" for k in tools),
                       "--timeout", "1800", "--", *argv)
         receipts[receipt["receipt"]] = receipt["sha256"]
-    graph_path = project / "plan/tasks.json"
-    graph = json.loads(graph_path.read_bytes())
-    task = {
-        "schema_version": 1, "id": "PORT-READ-ONLY-CATALOG", "feature_ids": [fid], "role": "rust",
-        "objective": "Preserve the public catalog listing and query behavior in Axum.",
-        "source_commit": index["source_commit"], "base_commit": index["source_commit"], "dependencies": [],
-        "authorized_paths": ["replacement/**"], "read_only_references": ["migration-project/" + feature["specification"]],
-        "skills": ["express-to-axum"], "constraints": ["Read-only route; synthetic fixtures only"],
-        "deliverables": ["Rust listing and error responses"], "acceptance_criteria": ["Five exact HTTP contract cases"],
-        "verification": [{"argv": argv, "expect_exit": 0}], "approval_required": False
-    }
-    graph["tasks"].append(task)
-    write(graph_path, graph)
     matrix_path = project / "parity-matrix.json"
     matrix = json.loads(matrix_path.read_bytes())
     row, = (r for r in matrix["entries"] if r["feature_id"] == fid and r["platform"] == "backend")
