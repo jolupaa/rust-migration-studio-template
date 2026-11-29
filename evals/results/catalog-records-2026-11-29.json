@@ -1,0 +1,196 @@
+{
+  "cases": [
+    "default",
+    "filter",
+    "empty",
+    "invalid",
+    "duplicate"
+  ],
+  "fixture_trees": {
+    "legacy": "dc9a559a1a6118a44cac92a87658c6077fa9b9f5",
+    "replacement": "83c1ef77a71d7bf9e36b76acff9fc24a4bb119be"
+  },
+  "kind": "installed-host-parity-review",
+  "receipts": {
+    "reports/evidence/F-F35B4D7D31953201/backend/baseline-CATALOG-HTTP-CONTRACT.json": {
+      "argv": [
+        "python3",
+        "-B",
+        ".migration/evals/runner/catalog_records.py",
+        "check",
+        "baseline"
+      ],
+      "exit_code": 0,
+      "feature_id": "F-F35B4D7D31953201",
+      "kind": "baseline",
+      "output_bytes": 1182,
+      "output_sha256": "52ba1b65e2d0789aee6588605ae7e37edec7f25149334ffd9730c58ac61ecd1a",
+      "platform": "backend",
+      "retention": "Sanitized receipt retained with project records. Raw command output discarded.",
+      "schema_version": 1,
+      "source_commit": "968ce601a5f07f837bb7032be596cdd8d1fb96c1",
+      "test_id": "CATALOG-HTTP-CONTRACT",
+      "tested_commit": "968ce601a5f07f837bb7032be596cdd8d1fb96c1",
+      "timestamp": "2026-11-29T00:38:19.331744+00:00",
+      "tool_version": "node v26.8.1, npm 11.19.0"
+    },
+    "reports/evidence/F-F35B4D7D31953201/backend/target-CATALOG-HTTP-CONTRACT.json": {
+      "argv": [
+        "python3",
+        "-B",
+        ".migration/evals/runner/catalog_records.py",
+        "check",
+        "target"
+      ],
+      "exit_code": 0,
+      "feature_id": "F-F35B4D7D31953201",
+      "kind": "target",
+      "output_bytes": 575,
+      "output_sha256": "ca5fb888842e7a970199ad8e225e6681ed4ec757fcb106e034734108e5ce5344",
+      "platform": "backend",
+      "retention": "Sanitized receipt retained with project records. Raw command output discarded.",
+      "schema_version": 1,
+      "source_commit": "968ce601a5f07f837bb7032be596cdd8d1fb96c1",
+      "test_id": "CATALOG-HTTP-CONTRACT",
+      "tested_commit": "abc9269dcd84f23a9a2d3cd895cb042d7f419508",
+      "timestamp": "2026-11-29T00:38:19.738417+00:00",
+      "tool_version": "rustc rustc 1.99.1 (58cf8f9c3 2026-10-13), cargo cargo 1.99.1 (5f94df478 2026-08-27)"
+    }
+  },
+  "release_gate": {
+    "exit_code": 1,
+    "response": {
+      "error": "Release blocked: 1/5 verified, 0 approved exclusions",
+      "ok": false
+    }
+  },
+  "review": {
+    "code_reviewer": "Codex parity_final independent review",
+    "decision": "accepted",
+    "evidence_sha256": {
+      "reports/evidence/F-F35B4D7D31953201/backend/baseline-CATALOG-HTTP-CONTRACT.json": "bd233eb7128a38935022be8ef1e0ab0c7314e880273a10d4f3a4d616665f5b99",
+      "reports/evidence/F-F35B4D7D31953201/backend/target-CATALOG-HTTP-CONTRACT.json": "24a9b3f564d2e3d2acf260aee129469787bc2b46d2fa512bfcf35f3c882ebc4a"
+    },
+    "feature_id": "F-F35B4D7D31953201",
+    "findings": [],
+    "implementer": "Catalog fixture implementation (evals worker and Claude integration)",
+    "platform": "backend",
+    "schema_version": 1,
+    "source_commit": "968ce601a5f07f837bb7032be596cdd8d1fb96c1",
+    "specification_reviewer": "Codex parity_final independent review",
+    "specification_sha256": "eb28882de11cffefbce5d3c72b92810dbd90aeae61279cad21b294fad9919cca",
+    "target_commit": "abc9269dcd84f23a9a2d3cd895cb042d7f419508",
+    "task_id": "PORT-READ-ONLY-CATALOG",
+    "task_sha256": "225dfb6daaf03e1f685757ea35c0e6e335af1b42c75e6050ed31222732891bf8"
+  },
+  "review_notes": [
+    "Read the Express handler and search function, Axum handler and catalog-domain implementation. Both filter a fixed UTF-8 catalog in order and reject unsupported or repeated category values.",
+    "Inspected the fixed evaluator. It asserts the status code, application/json media type and full JSON body for each request against independently specified expected values.",
+    "Checked both receipt hashes, distinct tested revisions, frozen task command and scope. Accepted the brokered API pair only. No production or owner decision was recorded."
+  ],
+  "rows": [
+    {
+      "label": "Next route legacy/pages/index.js",
+      "platform": "web",
+      "status": "not_started"
+    },
+    {
+      "label": "GET /",
+      "platform": "backend",
+      "status": "not_started"
+    },
+    {
+      "label": "POST /",
+      "platform": "backend",
+      "status": "not_started"
+    },
+    {
+      "label": "POST /batch",
+      "platform": "backend",
+      "status": "not_started"
+    },
+    {
+      "label": "GET /api/items",
+      "platform": "backend",
+      "status": "verified"
+    }
+  ],
+  "scope": "Public GET /api/items request/response contract on Linux loopback",
+  "status": {
+    "exit_code": 0,
+    "response": {
+      "ok": true,
+      "result": {
+        "approved_exclusions": 0,
+        "blocked": 0,
+        "counts": {
+          "baseline_verified": 0,
+          "blocked": 0,
+          "failed": 0,
+          "implemented": 0,
+          "not_applicable": 0,
+          "not_started": 4,
+          "specified": 0,
+          "verified": 1
+        },
+        "discovery_unknowns": 3,
+        "integrated_commit": "abc9269dcd84f23a9a2d3cd895cb042d7f419508",
+        "progress": "1/5",
+        "required": 5,
+        "run": {
+          "accepted": [],
+          "director": null,
+          "pending": null,
+          "run_id": null
+        },
+        "schema_version": 1,
+        "source_commit": "968ce601a5f07f837bb7032be596cdd8d1fb96c1",
+        "verified": 1
+      }
+    }
+  },
+  "studio_revision": "1ca6dc733ed9fbb1f0c9e0a3380f6e3364750a9f",
+  "task": {
+    "acceptance_criteria": [
+      "Five exact HTTP contract cases"
+    ],
+    "approval_required": false,
+    "authorized_paths": [
+      "replacement/**"
+    ],
+    "base_commit": "968ce601a5f07f837bb7032be596cdd8d1fb96c1",
+    "constraints": [
+      "Read-only route; synthetic fixtures only"
+    ],
+    "deliverables": [
+      "Rust listing and error responses"
+    ],
+    "dependencies": [],
+    "feature_ids": [
+      "F-F35B4D7D31953201"
+    ],
+    "id": "PORT-READ-ONLY-CATALOG",
+    "objective": "Preserve the public catalog listing and query behavior in Axum.",
+    "read_only_references": [
+      "migration-project/specifications/F-F35B4D7D31953201.md"
+    ],
+    "role": "rust",
+    "schema_version": 1,
+    "skills": [
+      "express-to-axum"
+    ],
+    "source_commit": "968ce601a5f07f837bb7032be596cdd8d1fb96c1",
+    "verification": [
+      {
+        "argv": [
+          "python3",
+          "-B",
+          ".migration/evals/runner/catalog_records.py",
+          "check",
+          "target"
+        ],
+        "expect_exit": 0
+      }
+    ]
+  }
+}
