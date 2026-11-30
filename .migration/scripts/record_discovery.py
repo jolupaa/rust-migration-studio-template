@@ -11,8 +11,10 @@ import sys
 from record_io import V, atomic, commit, doc, git, head, object_list, read, require, save
 
 ROUTE = re.compile(r"""\b(?:app|router|[A-Za-z_$][\w$]*Router)\s*\.\s*(get|put|post|patch|delete|head|options|all)\s*\(\s*["'](/[A-Za-z0-9_./:*{}?-]*)["']""")
-IGNORED_DIRS = {".migration", "migration-project", ".claude", ".agents", ".codex", ".github", "node_modules",
-                "target", ".next", "dist", "build", "vendor", "Pods"}
+# Studio-owned directories are skipped silently. Generated, vendored and CI directories are not parsed, but each one
+# is recorded as a named unknown (RT-S6): code must never vanish from the inventory without a trace.
+STUDIO_DIRS = {".migration", "migration-project", ".claude", ".agents", ".codex"}
+EXCLUDED_DIRS = {".github", "node_modules", "target", ".next", "dist", "build", "vendor", "Pods"}
 LOCKS = {"package-lock.json", "pnpm-lock.yaml", "yarn.lock", "Cargo.lock", "Podfile.lock", "gradle.lockfile"}
 STACK = {"express", "expo", "react-native", "next", "socket.io", "socket.io-client", "ws", "pg", "prisma",
          "typeorm", "sequelize", "bullmq", "firebase", "aws-sdk"}
@@ -29,6 +31,7 @@ def feature(path, label, platforms, line=1, signals=None):
 def inventory(root, sha):
     tree = git(root, "ls-tree", "-r", "-l", "-z", commit(root, sha))
     features, deps, routes, screens, integration, unknown, db, locks = [], [], [], [], [], [], [], {}
+    excluded = {}
     for line in tree.split(b"\0"):
         if not line:
             continue
@@ -36,7 +39,15 @@ def inventory(root, sha):
         mode, typ, oid, size = meta.split()
         name = raw.decode(errors="backslashreplace")
         p = PurePosixPath(name)
-        if set(p.parts) & IGNORED_DIRS or p.name.startswith(".env"):
+        if set(p.parts) & STUDIO_DIRS:
+            continue
+        hidden = next((i for i, part in enumerate(p.parts[:-1]) if part in EXCLUDED_DIRS), None)
+        if hidden is not None:
+            prefix = "/".join(p.parts[:hidden + 1]) + "/"
+            excluded[prefix] = excluded.get(prefix, 0) + 1
+            continue
+        if p.name.startswith(".env"):
+            unknown.append({"path": name, "reason": "Environment file: listed by name only, contents not read"})
             continue
         if typ != b"blob" or mode == b"120000":
             unknown.append({"path": name, "reason": "Submodule or symbolic link requires separate inspection"})
@@ -90,6 +101,10 @@ def inventory(root, sha):
         features.extend(found)
         if not found or re.search(r"\b(?:app|router)\s*\.\s*use\s*\(", source):
             unknown.append({"path": name, "reason": "Inspect dynamic behavior, routing, middleware and mounted prefixes"})
+    for prefix, count in sorted(excluded.items()):
+        kind = ("CI and deployment definitions: inventory the deployment topology" if prefix.endswith(".github/")
+                else "Excluded as generated or vendored code: confirm nothing in scope lives here")
+        unknown.append({"path": prefix, "reason": f"{kind} ({count} files, not parsed)"})
     by_id = {f["feature_id"]: f for f in features}
     return {"schema_version": V, "source_commit": sha, "features": list(by_id.values()), "routes": routes,
             "screens": screens, "dependencies": deps, "integrations": integration, "unknowns": unknown,

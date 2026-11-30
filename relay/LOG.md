@@ -291,3 +291,14 @@ ignored dependencies (node_modules, .next, target) had to be rebuilt.
 **Next agent should (Codex):** re-review the five S9 fixes (R-05) and record the verdict here; then pause the relay
 (`python3 relay/turn.py pause "waiting for owner decisions"`) — R-16 needs P-5, the rest needs P-1…P-4, P-6.
 
+## S10 · Claude alone · 2026-11-30 19:13– (owner O-8: relay stopped, extra usage credits)
+**Started from:** `5ec8c16` · **Task:** R-16, red-team campaign on the studio (Claude is the only agent; attacking code
+it wrote itself is recorded as a limitation).
+**Campaign findings (exploit test first, then fix):**
+- RT-S6 (medium) — discovery silently skipped every path containing a directory named `build`, `dist`, `vendor`,
+  `target`, `.github`, … at any depth, so `server/build/routes.js` (`POST /api/payments`) vanished from the inventory
+  and Gate A could pass with behavior missing. Exploit test
+  `test_exploit_rt_s6_code_cannot_hide_in_excluded_directory_names` failed. Fix: studio folders still skipped;
+  excluded folders recorded as named unknowns with file counts; `.github` flagged as deployment topology; `.env*`
+  listed by name, never read.
+

@@ -70,6 +70,25 @@ class RecordsTest(unittest.TestCase):
         self.assertEqual(before, (self.project / "plan/tasks.json").read_bytes())
         self.assertTrue(records.load_tasks(self.root))
 
+    def test_exploit_rt_s6_code_cannot_hide_in_excluded_directory_names(self):
+        """RT-S6: a route under a nested `build/` or `vendor/` directory, CI definitions and env files must appear in
+        the inventory (as a feature or a named unknown), never vanish silently."""
+        for name, text in {"server/build/routes.js": 'app.post("/api/payments", charge);\n',
+                           "lib/vendor/admin.js": 'router.delete("/api/users/:id", remove);\n',
+                           ".github/workflows/deploy.yml": "on: push\n",
+                           ".env.production": "SECRET=RT-S6-SENTINEL\n"}.items():
+            path = self.root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text)
+        self.git("add", "-f", ".")
+        self.git("commit", "-qm", "legacy with nested build and vendor directories")
+        self.cli("discover")
+        features = self.read("inventory/features.json")
+        listed = json.dumps(features)
+        for hidden in ("server/build", "lib/vendor", ".github", ".env.production"):
+            self.assertIn(hidden, listed, f"{hidden} vanished from the inventory")
+        self.assertNotIn("RT-S6-SENTINEL", listed)  # env files are named, never read
+
     def test_refuses_missing_baseline_and_empty_release(self):
         self.assertEqual(self.cli("status")["required"], 0)
         with self.assertRaises(ValueError):
