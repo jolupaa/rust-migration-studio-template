@@ -5,16 +5,35 @@
 First pre-release of the studio.
 
 - Preview-first installer and updater with managed-file hashes, bounded instruction blocks, an interruption journal,
-  conflict refusal and path/symlink guards.
-- Seven roles (director, analyst, rust, client, qa, release, redteam) with provider/model/effort configuration validated against
-  the installed Codex and Claude Code catalogs, and local overrides in `.migration/local/`.
+  conflict refusal and path/symlink guards. Accepts the documented `../existing-app` form; usage errors are JSON.
+- Seven roles (director, analyst, rust, client, qa, release, redteam) with provider/model/effort configuration
+  validated against the installed Codex and Claude Code catalogs, and local overrides in `.migration/local/`.
 - Native Orca adapter: Run binding, task-graph registration, scoped dispatch with worker limits and write-scope
-  overlap checks, independent acceptance, and `resume` reconciliation of lost receipts and workers.
-- Nineteen first-party migration skills with inputs, procedure, constraints, completion and exclusions (structure
-  enforced by a test); eleven workflows with roles, inputs, CLI steps and spec gates A–I (enforced by a test), eight protocols, two profiles and three pinned optional external skill packs
-  (Markdown only, per-file SHA-256).
-- Versioned schemas and records: discovery, baseline, parity matrix, evidence receipts, review identity and release gate.
+  overlap checks, and `resume` reconciliation of lost receipts and workers. One director per repository across linked
+  worktrees, with its journal in the Git common directory and `resume --adopt` recovery when the owning worktree is
+  lost.
+- Independent acceptance: the reviewer must be a completed QA dispatch on a separate review contract whose Orca result
+  carries the report checksum; parity reviews count only when they match that Orca-verified acceptance.
+- Twenty-one first-party skills (inputs, procedure, constraints, completion, exclusions), twelve workflows (roles,
+  inputs, CLI steps, spec gates A–I and R), nine protocols with an "Enforced by" section, two profiles and three
+  pinned optional external skill packs (Markdown only, per-file SHA-256).
+- Versioned schemas and records: discovery, baseline, parity matrix, evidence receipts (process-group cleanup on
+  timeout), review identity and release gate. Duplicate JSON keys are refused.
 - Red team (`redteam` role, `adversarial-security-testing` and `exploit-regression-tests` skills, `red-team` workflow
-  and rules of engagement): attacks isolated instances, reports each exploit to the director, who has the owning role
-  fix it; the release gate requires a red-team campaign at the integrated commit with no open critical/high finding.
-- Evaluation suite: eleven deterministic offline cases (including a planted-vulnerability red-team case), an opt-in budgeted live comparison runner and a loopback pilot (API, Chromium SSR, wasm32 shared core, and PostgreSQL parity in a disposable container).
+  and rules of engagement): attacks isolated instances and reports each exploit to the director, who has the owning
+  role fix it. The release gate requires a red-team campaign at the integrated commit with no open critical/high
+  finding and every resolved finding's exploit test present in that commit.
+- Evaluation suite: eleven deterministic offline cases (including a planted-vulnerability red-team case), an opt-in
+  budgeted live comparison runner, and a loopback pilot comparing API, Chromium SSR, a wasm32 shared core and
+  PostgreSQL behavior through a proxy-free, non-redirecting, type-exact client.
+
+### Security
+
+Studio red-team campaign RT-S1…RT-S10 (details in `docs/VERIFICATION_REPORT.md`): nine findings fixed with exploit
+regression tests, among them self-declared reviewer identities (RT-S1, RT-S7), a second director on one Run (RT-S4),
+code hidden from discovery (RT-S6), hostile file names (RT-S8) and duplicate JSON keys (RT-S10).
+
+### Known limitation
+
+RT-S9: owner approvals are files that an agent running as the owner could write; signed owner decisions are proposed
+and not yet implemented.
