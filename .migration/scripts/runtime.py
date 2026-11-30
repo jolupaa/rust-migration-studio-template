@@ -13,7 +13,8 @@ import tempfile
 from capabilities import SCOPES, catalog, doctor, orca_program, run
 
 ROLES = {"director","analyst","rust","client","qa","release","redteam"}
-STATE = ".migration/state/runtime.json"
+STATE = ".migration/state/runtime.json"  # worktree-local journal in older installs
+OWNERSHIP = "rust-migration-studio/worktree.json"
 TOKEN = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}\Z")
 
 
@@ -165,11 +166,28 @@ def integrated(root):
     return integrated_commit(root)
 
 
+def common_dir(root):
+    return Path(git(root, "rev-parse", "--path-format=absolute", "--git-common-dir"))
+
+
+def ownership(common):
+    path = safe(common, OWNERSHIP)
+    if not path.exists():
+        return None, None
+    value = json.loads(path.read_bytes())
+    if isinstance(value, str):  # legacy owner marker, journal still in its worktree
+        return value, None
+    if (not isinstance(value, dict) or not isinstance(value.get("worktree"), str)
+            or not isinstance(value.get("journal"), dict) or value["journal"].get("schema_version") != 1):
+        raise ValueError("Unsupported shared runtime journal.")
+    return value["worktree"], value["journal"]
+
+
 @contextlib.contextmanager
-def locked(root):
+def locked(root, adopt=False):
     # Linked worktrees share one live Run and must serialize director operations.
     safe(root, STATE)  # refuse a symlinked state directory before Git or Orca is consulted
-    common = Path(git(root, "rev-parse", "--path-format=absolute", "--git-common-dir"))
+    common = common_dir(root)
     lockfile = safe(common, "rust-migration-studio/director.lock")
     if git(root,"rev-parse","--show-toplevel") != str(root):
         raise ValueError("Run the studio in the root of its installed host.")
@@ -185,13 +203,26 @@ def locked(root):
         else:
             import fcntl
             fcntl.flock(stream,fcntl.LOCK_EX)
-        owner = safe(common, "rust-migration-studio/worktree.json")
-        if owner.exists() and json.loads(owner.read_bytes()) != str(root):
-            raise ValueError("Another worktree owns this migration. Resume in the original director worktree.")
-        yield
+        owner, journal = ownership(common)
+        moving = owner is not None and owner != str(root)
+        if moving:
+            if not adopt or not journal or not journal.get("run_id"):
+                raise ValueError("Another worktree owns this migration. Resume in the original director worktree.")
+            try:
+                Path(owner).lstat()
+            except FileNotFoundError:
+                pass
+            else:
+                raise ValueError("The original director worktree still exists. Resume there.")
+        yield moving
 
 
 def state_for(root):
+    owner, shared = ownership(common_dir(root))
+    if shared is not None:
+        return shared
+    if owner is not None and (owner != str(root) or not safe(root, STATE).exists()):
+        raise ValueError("Restore the original worktree and its legacy runtime journal before resuming.")
     if safe(root,STATE).exists():
         state = read(root,STATE)
         if state.get("schema_version") != 1:
@@ -201,13 +232,8 @@ def state_for(root):
 
 
 def save(root,state):
-    common = Path(git(root, "rev-parse", "--path-format=absolute", "--git-common-dir"))
-    owner = safe(common, "rust-migration-studio/worktree.json")
-    if not owner.exists():
-        put(common, "rust-migration-studio/worktree.json", encoded(str(root)))
-    elif json.loads(owner.read_bytes()) != str(root):
-        raise ValueError("This Run belongs to another worktree.")
-    put(root,STATE,json.dumps(state,indent=2,sort_keys=True).encode()+b"\n")
+    # Update ownership and receipts together while the repository-wide director lock is held.
+    put(common_dir(root), OWNERSHIP, encoded({"worktree": str(root), "journal": state}) + b"\n")
 
 
 def workspace(root):
@@ -460,8 +486,7 @@ def overlaps(left,right):
     return False
 
 
-def acceptance(root,contract,path):
-    report = read(root,path)
+def acceptance(root,contract,report):
     if (report.get("task_id") != contract["id"] or report.get("source_commit") != contract["source_commit"]
             or report.get("integrated_commit") != integrated(root) or report.get("result") != "accepted"
             or not report.get("reviewer") or not report.get("implementer")
@@ -509,7 +534,7 @@ def dispatch_task(root,key):
             if contract.get("review_of") == dep and contract["role"] == "qa" and known[dep]["status"] == "completed":
                 continue
             prior = state["accepted"].get(dep)
-            if known[dep]["status"] != "completed" or not prior or not prior.get("review_dispatch") or acceptance(root,by_id[dep],prior["path"]) != prior["digest"]:
+            if known[dep]["status"] != "completed" or not prior or not prior.get("review_dispatch") or acceptance(root,by_id[dep],read(root,prior["path"])) != prior["digest"]:
                 raise ValueError(f"Unaccepted or incomplete prerequisite {dep}.")
         if row["status"] != "ready":
             raise ValueError(f"Native task is {row['status']}; it must be ready.")
@@ -579,7 +604,8 @@ def accept(root,key,path):
             raise ValueError(f"Native task for {key} is {known[key]['status']}; it must be completed before acceptance.")
         # RT-S1: identities in the report are self-declared; bind them to Orca's actual dispatches for this task.
         dispatches = {w.get("dispatchId") for w in workers if w.get("taskId") == known[key]["id"]} - {None}
-        report = read(root,path)
+        report_bytes = safe(root,path).read_bytes()
+        report = json.loads(report_bytes)
         if report.get("implementer") not in dispatches:
             raise ValueError(f"Report implementer is not a dispatch Orca recorded for {key}.")
         if report.get("reviewer") in dispatches:
@@ -595,12 +621,12 @@ def accept(root,key,path):
         reviewer = report.get("reviewer")
         reviewed = any(w.get("taskId") == native_review["id"] and w.get("dispatchId") == reviewer
                        and w.get("dispatchStatus") == "completed" for w in workers)
-        file_hash = hashlib.sha256(safe(root, path).read_bytes()).hexdigest()
+        file_hash = hashlib.sha256(report_bytes).hexdigest()
         acknowledgment = "review-sha256 " + file_hash
         if (not reviewed or native_review["status"] != "completed" or
                 acknowledgment not in (native_review.get("result") or "").splitlines()):
             raise ValueError("The completed independent review must return the report checksum in its Orca result.")
-        state["accepted"][key] = {"path":path, "digest":acceptance(root,by_id[key],path),
+        state["accepted"][key] = {"path":path, "digest":acceptance(root,by_id[key],report),
                                   "review_dispatch":reviewer}
         save(root,state)
         return {"task":key,"accepted":path}
@@ -609,15 +635,20 @@ def accept(root,key,path):
 def resume(root,adopt=False):
     """Reconcile the journal with live Orca state without starting or completing any work."""
     configuration = validate(root,online=True)
-    with locked(root):
+    with locked(root, adopt=adopt) as moving:
         state = state_for(root)
         if not state.get("run_id"):
             action = ("An earlier start left an unconfirmed receipt. Run start --here to reconcile it with Orca."
                       if state.get("pending") else "No Run is recorded. Use start to create or attach the director.")
             return {"run_id":None,"pending":state.get("pending"),"tasks":[],"unmanaged_workers":[],"actions":[action]}
+        tree = workspace(root)
+        if moving and (not os.getenv("ORCA_AGENT_SESSION_ID") or actor() == state.get("director")):
+            raise ValueError("Recover the worktree from a new Orca director session using resume --adopt.")
         if adopt:
             adopt_run(root,state)
-        bind(root,state,workspace(root),configuration["roles"]["director"])
+        if moving:
+            state.pop("worktree_id", None)
+        bind(root,state,tree,configuration["roles"]["director"])
         tasks,workers = inventory(root,state)
         head = git(root,"rev-parse","HEAD")
         titles = {}
@@ -646,7 +677,7 @@ def resume(root,adopt=False):
                     try:
                         valid = (row.get("status") == "completed" and row.get("spec") == spec(contract)
                                  and prior.get("review_dispatch") and
-                                 acceptance(root,contract,prior["path"]) == prior["digest"])
+                                 acceptance(root,contract,read(root,prior["path"])) == prior["digest"])
                     except (ValueError,OSError):
                         valid = False
                     entry["state"] = "accepted" if valid else "acceptance_stale"

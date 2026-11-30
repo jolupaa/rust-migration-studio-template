@@ -144,7 +144,7 @@ to refuse). Record exact outputs. Turn the sequence into an automated test in `t
 is recorded in `docs/VERIFICATION_REPORT.md`.
 
 ### R-05 · Independent review of the other agent's commits
-**Status:** In progress (Codex). S7 in relay/LOG.md lists the findings from the independent review of Claude’s CLI, runtime, release gate, relay and pilot. Apply and verify the listed corrections.
+**Status:** In progress (Codex). S7 in relay/LOG.md lists the findings from the independent review of Claude’s CLI, runtime, release gate, relay and pilot. F-4 and F-10 are fixed with regression coverage. F-5 through F-9 remain.
 **Why:** §1/§6 require an independent reviewer for consequential changes; the author's self-check does not count.
 **Scope:** Claude's session commits `cf1ca0e..a596905` plus the relay commits after them (runtime `resume`/`accept`,
 `migration.py`, `test_cli.py`, templates, docs, CI). Codex's own foundation (`3a50b29`) should be reviewed by Claude.

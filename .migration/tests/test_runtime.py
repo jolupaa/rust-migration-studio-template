@@ -249,6 +249,41 @@ class ResumeTests(Fixture):
         self.assertIsNone(report["pending"])
         self.assertIsNone(runtime.state_for(self.root)["pending"])
 
+    def test_recover_run_after_owning_worktree_is_removed(self):
+        tmp = self.stack.enter_context(tempfile.TemporaryDirectory())
+        original = Path(tmp) / "original"
+        git(self.root, "worktree", "add", "--detach", str(original), "HEAD")
+        runtime.start_here(original)
+        runtime.begin(original, runtime.state_for(original), "task", "unconfirmed-task")
+        with self.assertRaisesRegex(ValueError, "worktree"):
+            runtime.resume(self.root, adopt=True)
+        git(self.root, "worktree", "remove", "--force", str(original))
+        self.api.bound = None
+        self.api.agents.append({"orcaSessionId": "successor", "worktreeId": "fixture-worktree", "agent": "codex"})
+        with patch.dict(os.environ, {"ORCA_AGENT_SESSION_ID": "successor"}):
+            with self.assertRaisesRegex(ValueError, "worktree"):
+                runtime.resume(self.root)
+            with self.assertRaisesRegex(ValueError, "active"):
+                runtime.resume(self.root, adopt=True)
+            self.api.agents[0]["state"] = "done"
+            recovered = runtime.resume(self.root, adopt=True)
+            self.assertEqual(recovered["run_id"], "run_f1")
+            self.assertEqual(recovered["pending"], {"kind": "task", "key": "unconfirmed-task"})
+            self.assertEqual(runtime.resume(self.root)["director"], "successor")
+        self.assertEqual(len(self.api.runs), 1)
+        self.assertEqual(self.api.starts, 0)
+
+    def test_resume_upgrades_a_legacy_worktree_journal(self):
+        runtime.start_here(self.root)
+        state = runtime.state_for(self.root)
+        common = Path(git(self.root, "rev-parse", "--path-format=absolute", "--git-common-dir"))
+        marker = common / "rust-migration-studio/worktree.json"
+        marker.write_text(json.dumps(str(self.root)))
+        runtime.put(self.root, runtime.STATE, runtime.encoded(state))
+        self.assertEqual(runtime.resume(self.root)["run_id"], "run_f1")
+        self.assertEqual(json.loads(marker.read_bytes())["journal"], state)
+        self.assertEqual(len(self.api.runs), 1)
+
     def test_other_director_needs_adoption_of_an_absent_session(self):
         runtime.start_here(self.root)
         with patch.dict(os.environ,{"ORCA_AGENT_SESSION_ID":"second-director"}):
@@ -303,6 +338,25 @@ class AcceptanceTests(Fixture):
         with self.assertRaisesRegex(ValueError, "review"):
             runtime.accept(self.root, "A", report)
         self.assertFalse(runtime.state_for(self.root)["accepted"])
+
+    def test_accept_records_the_snapshot_acknowledged_by_qa(self):
+        self.api.tasks[0]["status"] = "completed"
+        relative = self.report()
+        path = self.root / relative
+        original = json.loads(path.read_bytes())
+        read_bytes = Path.read_bytes
+
+        def read_during_edit(candidate):
+            snapshot = read_bytes(candidate)
+            if candidate == path:
+                path.write_text(json.dumps({**original, "note": "later revision"}))
+            return snapshot
+
+        with patch.object(Path, "read_bytes", read_during_edit):
+            runtime.accept(self.root, "A", relative)
+        self.assertEqual(runtime.state_for(self.root)["accepted"]["A"]["digest"], runtime.digest(original))
+        with self.assertRaisesRegex(ValueError, "prerequisite"):
+            runtime.dispatch_task(self.root, "C")
 
     def test_review_prerequisite_only_requires_delivery(self):
         self.api.workers.pop()

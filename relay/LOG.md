@@ -246,3 +246,12 @@ subsequent changes through `0929cc0`, with read-only reviews of the CLI, pilot, 
 - F-3 — independently reviewed the POSIX process-group cleanup on timeout and success. Its existing Linux
   regression passed. On Windows the implementation terminates the direct child. All 10 original relay tests,
   8 catalog/template tests and 3 pilot unit tests passed during the focused reviews.
+
+**R-05, F-4 and F-10.** The director now updates ownership and its journal in one atomic file in the Git
+common directory. A new director can explicitly adopt a known Run after the original worktree disappears.
+The existing director, provider and Run checks still apply. Older worktrees migrate on their next journal
+write. The two recovery tests failed on the prior code, then passed covering the lost path, live director
+refusal, pending receipt, legacy upgrade and one Run with no extra worker. The recovery guide records the
+limit for an already lost legacy journal. Acceptance now checks identities, QA checksum and recorded digest
+from the same report bytes. A concurrent-edit regression also confirms later dispatch requires revalidation.
+Full studio suite passed, 79 tests. No live Orca Run or worker was created.

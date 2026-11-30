@@ -102,8 +102,7 @@ def cmd_start(args, root):
 
 def cmd_status(args, root):
     report = records.status(args, root) if record_safe(root, "migration-project").exists() else {"records": "not installed"}
-    state_path = runtime.safe(root, runtime.STATE)
-    journal = runtime.read(root, runtime.STATE) if state_path.exists() else {}
+    journal = runtime.state_for(root)
     report["run"] = {"run_id": journal.get("run_id"), "director": journal.get("director"),
                      "pending": journal.get("pending"), "accepted": sorted(journal.get("accepted", {}))}
     return report

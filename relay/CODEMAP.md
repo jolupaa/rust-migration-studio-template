@@ -45,7 +45,7 @@ hashes → on `--apply`, journal to `.migration/state/distribution-pending.json`
 
 **Director:** `start` (outside a director) launches the configured director with `orca agent launch`; `start --here`
 (inside it) → `bind()`: confirms the session via `agent list`, finds or creates the Run whose objective is
-`Migration Studio <hash of git common dir>`, `run-use`. Journal: `.migration/state/runtime.json`
+`Migration Studio <hash of git common dir>`, `run-use`. Journal: `rust-migration-studio/worktree.json` under the Git common directory
 (`run_id`, `director`, `pending`, `accepted`, `worktree_id`).
 
 **Dispatch gate order (`dispatch_task`):** online validate → lock → bind → `graph()` registers every contract as a

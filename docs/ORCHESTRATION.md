@@ -14,6 +14,12 @@ Orca is the source of truth for live Runs, tasks, dependencies, workers and mess
   against live Orca state.
 - `resume --adopt` hands a Run to a new director session only when the recorded session is no longer active.
 
+### Recover a removed director worktree
+
+The Git common directory keeps the director lock, owning worktree path and runtime journal across linked-worktree removal. Open the same installed project and integration branch in a new local Orca director session, restore its committed project records and evidence, then run `python3 .migration/scripts/migration.py resume --adopt`. Recovery requires the original path to be gone and the previous director session to be inactive. Review pending receipts, base drift and missing evidence before dispatching. A Run that still has an unconfirmed creation receipt needs its original worktree.
+
+On older installations, run `resume` in the original worktree after upgrading and before removing it. The first journal write migrates its local `.migration/state/runtime.json` under the repository lock. If the old worktree was already lost, restore its local journal and original path from backup. A missing legacy journal needs manual reconciliation with the owner.
+
 Lifecycle: `planned → ready → dispatched → implemented → verifying → verified → integrated`, plus `blocked`,
 `changes_requested`, `cancelled` and `failed`. These are studio states, not Orca task statuses.
 Red-team campaigns (`.migration/workflows/red-team.md`) run as `redteam` contracts scoped to test paths; findings
