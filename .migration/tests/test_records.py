@@ -148,7 +148,10 @@ class RecordsTest(unittest.TestCase):
         for kind in ("baseline", "target"):
             if kind == "target":
                 (self.root / "client.rs").write_text('pub const PATH: &str = "/api/items";')
-                self.git("add", "client.rs")
+                exploit = self.root / "tests/security/RT-1/test_exploit.py"
+                exploit.parent.mkdir(parents=True)
+                exploit.write_text("# Red-team exploit regression test for RT-1 (synthetic).\n")
+                self.git("add", "client.rs", "tests")
                 self.git("commit", "-qm", "integrate")
                 check[-1] = 'from pathlib import Path; assert "/api/items" in Path("client.rs").read_text()'
             receipt = self.cli("evidence", ident, platform, "--test", "CONTRACT", "--kind", kind,
@@ -253,6 +256,11 @@ class RecordsTest(unittest.TestCase):
         attach(dict(campaign, findings=[{"id": "RT-1", "severity": "high", "state": "resolved"}]))
         with self.assertRaisesRegex(ValueError, "exploit test"):
             self.cli("release-gate")  # A closed finding must keep its exploit as a regression test.
+        for missing in ("tests/security/RT-404", "../outside", "/etc/passwd"):
+            attach(dict(campaign, findings=[{"id": "RT-1", "severity": "high", "state": "resolved",
+                                             "exploit_test": missing}]))
+            with self.assertRaisesRegex(ValueError, "exploit test"):
+                self.cli("release-gate")  # F-6: the exploit test must exist at the integrated commit.
         attach(dict(campaign, exit_code=1, findings=[{"id": "RT-1", "severity": "high", "state": "resolved",
                                                       "exploit_test": "tests/security/RT-1"}]))
         with self.assertRaisesRegex(ValueError, "red-team campaign"):

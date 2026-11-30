@@ -291,6 +291,13 @@ def red_team(root, value, sha):
         if finding["state"] == "resolved":
             require(isinstance(finding.get("exploit_test"), str) and finding["exploit_test"].strip(),
                     "A resolved red-team finding must keep its exploit test as a regression test")
+            # F-6: the regression test must exist in the integrated commit, not only be named.
+            try:
+                path = relative(finding["exploit_test"].rstrip("/"))
+                git(root, "cat-file", "-e", f"{sha}:{path}")
+            except ValueError as error:
+                raise ValueError(f"The exploit test {finding['exploit_test']!r} of {finding.get('id')} "
+                                 f"is not in the integrated commit {sha[:12]}") from error
 
 
 def readiness_digest(ready):
