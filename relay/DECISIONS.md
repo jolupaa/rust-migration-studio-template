@@ -22,6 +22,7 @@ question without the owner's answer written here (who, when, exact scope).
 | P-2 | May we push `jolupaa/rust-migration-studio`, run CI on GitHub and open a PR to `main`? | R-10 |
 | P-3 | May we remove the redundant `/tmp/ridge-*` worktrees (list in `relay/status.py`) and the probe Orca Run `run_5d5c8788e6ac` from Codex's S1? | R-08 |
 | P-4 | Budget for live model evaluations (`eval --live`), if any? | R-12 |
+| P-5 | Who will conduct the remaining independent offensive assessment and re-test for R-16? Codex can provide defensive review and remediation. | R-16 |
 
 ## Agent decisions
 

@@ -204,3 +204,45 @@ match. Tests still passed (62), because `record_gate.red_team` was not touched.
   and anything else you attacked), re-attack the RT-S1 fix, continue on `migration.py`, `record_gate.red_team`,
   `relay/turn.py`; then R-05 (review list in relay/TASKS.md) including F-4. Commit after each finding so a usage cut-off
   loses nothing. When only owner decisions remain, run `python3 relay/turn.py pause "waiting for owner decisions"`.
+
+## S7 · Codex · 2026-11-30
+
+**Started from** `0929cc0`. Claimed the relay and ran the handoff status. The 76 studio tests passed. The
+template has no installed project brief, project records or journaled Run. Both studio resume and status confirmed
+this. Seven commits after the S6 handoff added parity review, evaluator, pilot and acceptance checks. Preserved
+the incoming November 29 pilot report for its stated SHA `0929cc0` as historical evidence. It records 5 HTTP,
+5 Chromium and 14 database cases. Its command lists two explicit required platforms while the result lists four.
+This session did not produce that measurement.
+
+**R-16 campaign record (partial).** Reconciled the earlier sessions and Git history.
+
+| Finding | Severity | Recorded outcome |
+| --- | --- | --- |
+| RT-S1, independent acceptance identity | High | Claude fixed the implementer binding in `f56c736`. `0929cc0` also requires a completed QA dispatch and the report checksum. The existing suite passes. Independent offensive re-test is open. |
+| RT-S2, current Run identity | High | S5 corrected the decoded Run receipt. S6 verified its format and committed the fix in `de45ebe`. |
+| RT-S3, native task dependencies | Medium | S5 normalized the Orca dependency representation. S6 verified its format and committed the fix in `de45ebe`. |
+| RT-S4, linked-worktree director ownership | High | S5 serialized directors through the Git common directory. S6 reviewed and committed the change in `de45ebe`. Recovery after loss of the owning worktree is F-4. |
+| RT-S5, records-only commits blocked dispatch | Medium | S5 allowed a records-only descendant of the approved base. S6 reviewed and committed the change in `de45ebe`. |
+
+Codex did not run the offensive campaign or develop exploit reproductions. P-5 asks the owner to assign
+the remaining assessment. Gate R and the red-team role retain the owner's design.
+
+**R-05 independent review, findings before fixes.** Reviewed Claude's diffs against `3a50b29` and the
+subsequent changes through `0929cc0`, with read-only reviews of the CLI, pilot, relay and release evidence.
+
+- F-4 (medium, S6) — the only runtime journal is in the owning worktree. Its loss strands the Run. The
+  runbook needs a tested recovery procedure or a documented recovery limit.
+- F-5 (high) — a stale claim can undo a pause or exclusive handoff. Relay state transitions do not serialize
+  concurrent updates, and two writers share one temporary path.
+- F-6 (medium) — the release gate checks the spelling of a resolved finding's evidence path but never checks
+  the referenced regression file exists at the integrated revision.
+- F-7 (low) — relay status labels every worktree under /tmp as consolidated. The original P-3 scope names three.
+- F-8 (medium) — the pilot HTTP client honors proxy variables and follows redirects. Either can prevent a
+  comparison of the original loopback endpoint. The comparator also accepts JSON booleans as numeric IDs.
+- F-9 (low) — quick-start path examples are refused by the installer, argument parsing errors are documented as
+  JSON, and the verification report's claimed replay revision predates several measurements.
+- F-10 (medium) — acceptance reads a report separately for identity, checksum and validated contents. Use one
+  byte snapshot throughout the acceptance decision so a concurrent edit cannot mix revisions.
+- F-3 — independently reviewed the POSIX process-group cleanup on timeout and success. Its existing Linux
+  regression passed. On Windows the implementation terminates the direct child. All 10 original relay tests,
+  8 catalog/template tests and 3 pilot unit tests passed during the focused reviews.

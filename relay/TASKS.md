@@ -115,7 +115,7 @@ schema; the release gate refuses with an open critical/high finding and passes o
 the workflow, protocol, two skills and role profile pass the structure tests; docs updated.
 
 ### R-15 · Prove the red team works: planted-vulnerability evaluation
-**Status:** Offline part done (see `git log --grep R-15`): case `redteam-planted` with five planted flaws, a safe decoy and a canary secret; `eval --offline` 11/11. Live run of a real red-team agent against it still needs the P-4 budget (tracked under R-12).
+**Status:** Needs owner (P-4, live evaluation budget). The offline case is complete. See the Done list and R-12.
 **Why:** a red-team role is only useful if it actually finds things. §12 requires evaluations, not claims.
 **Steps:** add `evals/fixtures/vulnerable-catalog/` — a copy of the catalog replacement with planted, documented
 flaws (an IDOR, a missing auth check on an admin route, a reflected XSS, a path traversal, a secret in the WASM
@@ -125,7 +125,7 @@ P-4 budget): run the red-team agent against the fixture and score recall and fal
 **Done when:** the offline case passes in `eval --offline`; the live run is recorded or left pending P-4.
 
 ### R-16 · Red-team the studio itself
-**Status:** Ready (in progress) — must be run by an agent that did not write the code under attack. S5: Codex found four runtime defects (RT-S2…RT-S5: Orca `run-current`/`task-list` shapes, linked-worktree second director, records commit breaking dispatch) and fixed them; Claude reviewed and committed the fix in S6 (relay/LOG.md S5/S6, A-18). Codex must still write its campaign report and continue the attack on the rest of Claude's code. Claude attacked Codex's acceptance path and found RT-S1 (see relay/LOG.md); Codex should attack Claude's code (`migration.py`, `runtime.resume`/`accept`, `record_gate.red_team`, `relay/turn.py`) and re-attack the RT-S1 fix. Codex's S3 session started rewriting the red-team role instead (parked, see A-16). If Codex will not run offensive tests against Claude's code, it records that in relay/LOG.md and adds a Pending owner question in relay/DECISIONS.md (who runs R-16); it does not change the role
+**Status:** Needs owner (P-5). The historical campaign findings RT-S1 through RT-S5 and their fix revisions are recorded under S7 in relay/LOG.md. The offensive campaign and independent re-test remain open.
 **Why:** the installer, records and Orca adapter handle untrusted repositories; they are an attack surface too.
 **Steps:** follow `.migration/workflows/red-team.md` against this template: path traversal and symlink tricks in the
 installer, malicious `migration-project/` records, forged evidence receipts and acceptance reports, prompt-injection
@@ -144,7 +144,7 @@ to refuse). Record exact outputs. Turn the sequence into an automated test in `t
 is recorded in `docs/VERIFICATION_REPORT.md`.
 
 ### R-05 · Independent review of the other agent's commits
-**Status:** Ready for Codex — Claude's part (review of Codex's foundation) is done, findings in relay/LOG.md S2; Claude also reviewed Codex's S5 runtime fix (S6, finding F-4 open for Codex). Codex must review Claude's commits `cf1ca0e..HEAD` (CLI, resume/accept, RT-S1 fix, red-team gate, templates, relay tooling) and review the F-3 fix in `record_gate.capture` (process-group kill on evidence timeout). Since S4 also: R-07 (`git log --grep R-07`: `evals/runner/pilot.py` container helper, `legacy/products.cjs`, `replacement/src/products.rs`) and the `--exclusive` handoff in `relay/turn.py`
+**Status:** In progress (Codex). S7 in relay/LOG.md lists the findings from the independent review of Claude’s CLI, runtime, release gate, relay and pilot. Apply and verify the listed corrections.
 **Why:** §1/§6 require an independent reviewer for consequential changes; the author's self-check does not count.
 **Scope:** Claude's session commits `cf1ca0e..a596905` plus the relay commits after them (runtime `resume`/`accept`,
 `migration.py`, `test_cli.py`, templates, docs, CI). Codex's own foundation (`3a50b29`) should be reviewed by Claude.
@@ -217,7 +217,7 @@ with owner approval.
 | 2 | Client config and skill discovery; overrides validate against real capabilities | Partly | Codex catalog validated live; Claude catalog path not run live; skills complete (R-01 done) |
 | 3 | Director creates/resumes a real Orca Run, dispatches, recovers without duplicates | Partly | Double-tested only (`test_runtime.py`); live run R-09 |
 | 4 | Discover an app, evidence-backed baseline, valid plan and task graph | Met (static) | `test_cli.py::test_records_pipeline_on_the_catalog_fixture` on the catalog legacy app; runtime baselining is done by QA workers per feature |
-| 5 | Full-stack fixture: migrated slice, legacy/new comparison, independent review | Partly | Pilot comparison passes (`evals/results/pilot-2026-11-28.json`); review via records flow not yet recorded |
+| 5 | Full-stack fixture: migrated slice, legacy/new comparison, independent review | Partly | Pilot comparison passes (`evals/results/pilot-2026-11-28.json`); installed-records backend review saved in `evals/results/catalog-records-2026-11-29.json`; independent browser review still unmeasured |
 | 6 | Parity matrix rejects missing evidence, stale commits, invalid statuses, unapproved exclusions | Met | `test_records.py` |
 | 7 | Automated tests incl. adverse and recovery cases | Met | 47 tests; list in `docs/VERIFICATION_REPORT.md` |
 | 8 | Documentation of setup, usage, customization, troubleshooting, verification, limitations | Met | `docs/*.md`, skills, workflows, roles and protocols, each structure-tested |

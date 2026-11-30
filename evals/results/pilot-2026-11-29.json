@@ -1,0 +1,71 @@
+{
+  "kind": "live-loopback-pilot",
+  "api_cases": [
+    "default",
+    "filter",
+    "empty",
+    "invalid",
+    "duplicate"
+  ],
+  "db_cases": [
+    "create-requires-json",
+    "batch-requires-json",
+    "page-1",
+    "trailing-slash",
+    "page-2",
+    "bad-limit",
+    "limit-too-large",
+    "repeated-limit",
+    "create-omitted-note",
+    "duplicate-sku",
+    "missing-name",
+    "batch-rolls-back",
+    "batch-creates",
+    "integrity"
+  ],
+  "browser": {
+    "engine": "chromium",
+    "version": "156.0.8078.4",
+    "cases": [
+      "initial-list",
+      "filter-navigation",
+      "selected-filter",
+      "empty-state",
+      "invalid-state"
+    ]
+  },
+  "wasm_detail": "cargo check -p catalog-domain --target wasm32-unknown-unknown; no server-only dependencies",
+  "postgresql_detail": "podman docker.io/library/postgres@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7, one seeded database per app",
+  "platforms": {
+    "linux-backend": "passed",
+    "chromium-ssr-web": "passed",
+    "ios": "unmeasured",
+    "android": "unmeasured",
+    "wasm32-shared-core": "passed",
+    "wasm-csr-app": "unmeasured",
+    "postgresql": "passed"
+  },
+  "source_commit": "0929cc0098b2963828425ee3e3db1d182cee33de",
+  "measured_at_utc": "2026-11-29T05:38:02.793581+00:00",
+  "required_platforms": [
+    "linux-backend",
+    "chromium-ssr-web",
+    "postgresql",
+    "wasm32-shared-core"
+  ],
+  "tools": {
+    "python3": "Python 3.14.10",
+    "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+    "cargo": "cargo 1.99.1 (5f94df478 2026-08-27)",
+    "node": "v26.8.1",
+    "npm": "11.19.0",
+    "podman": "podman version 6.2.1"
+  },
+  "reproduction": [
+    "(cd evals/fixtures/catalog/legacy && npm ci && NEXT_TELEMETRY_DISABLED=1 npm run build)",
+    "(cd evals/runner && npm ci)",
+    "cargo build --locked --manifest-path evals/fixtures/catalog/replacement/Cargo.toml",
+    "python3 -B evals/runner/pilot.py --container-engine podman --require-platform postgresql --require-platform wasm32-shared-core --browser /path/to/chromium"
+  ],
+  "build_context": "The Rust binary was built from the integrated manifest with Cargo offline and an external target directory. The legacy build used a temporary export of the same committed source and its locked dependencies. The pilot used two fresh synthetic databases in the digest-pinned local container."
+}
