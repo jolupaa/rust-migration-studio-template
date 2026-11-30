@@ -1,8 +1,9 @@
 # Verification report — studio 0.1.0 (pre-release)
 
-Recorded 2026-11-28 on Linux x86_64 (CachyOS), Orca 1.4.278, Codex CLI 0.172.0, Claude Code 2.1.332,
-rustc/cargo 1.99.1, Node 26.8.1, Python 3.14.10 and 3.10. Reproduce each row from a clean checkout of the
-commit that adds this file.
+Measured 2026-11-28 to 2026-11-30 on Linux x86_64 (CachyOS), Orca 1.4.278, Codex CLI 0.172.0, Claude Code
+2.1.332, rustc/cargo 1.99.1, Node 26.8.1, Python 3.14.10 and 3.10. Rows were measured at different commits: each
+recorded result names its commit (`evals/results/*.json`, `relay/LOG.md`). Reproduce a row from a clean checkout of
+that commit; rerun the test suite at the latest commit for the current state.
 
 ## Ran and passed
 
@@ -14,7 +15,7 @@ commit that adds this file.
 | Configuration, skills, records | `migration.py validate` | pass |
 | Live model catalog validation | `migration.py validate --online` | pass; six Codex roles resolved via `codex app-server model/list` |
 | Offline evaluation | `migration.py eval --offline` | 11/11 cases accept the reference and reject the regression |
-| Loopback pilot | `python3 evals/runner/pilot.py --browser <chromium>` | pass: 5 API contract cases, 5 Chromium journeys, wasm32 shared-core check, 11 PostgreSQL parity cases on podman 6.2.1 with `postgres` 17.12 pinned by digest (`evals/results/pilot-2026-11-28-postgres.json`) |
+| Loopback pilot | `python3 evals/runner/pilot.py --browser <chromium>` | pass: 5 API contract cases, 5 Chromium journeys, wasm32 shared-core check, 11 PostgreSQL parity cases on podman 6.2.1 with `postgres` 17.12 pinned by digest (`evals/results/pilot-2026-11-28-postgres.json`); rerun 2026-11-30 after F-8 (no proxy, no redirects, type-exact comparison): 5 API, 5 browser and 14 database cases, all four measured platforms passed (`evals/results/pilot-2026-11-30.json`) |
 | PostgreSQL cases detect divergence | Replacement mutated to `ORDER BY name COLLATE "C"` (byte order), pilot rerun, mutation reverted | pilot fails at `page-1` (`Málaga map` sorted before `apple crate`) |
 | Tool report | `migration.py doctor --scope studio --scope backend --scope web-csr` | ran; reports `trunk` and `wasm32-unknown-unknown` missing on this host |
 

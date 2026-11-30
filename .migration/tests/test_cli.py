@@ -1,5 +1,6 @@
 """End-to-end checks of the public CLI: clean-checkout install, host commands and upgrade."""
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -148,6 +149,21 @@ class CliTest(unittest.TestCase):
         self.assertNotEqual(code, 0)
         self.assertFalse(response["ok"])
         self.assertIn("budget", response["result"]["stderr"].lower())
+
+    def test_quick_start_relative_paths_and_json_usage_errors(self):
+        """F-9: the README's `install ../existing-app` form works; usage errors are JSON like every other failure."""
+        relative = os.path.relpath(self.host, self.source)
+        self.assertTrue(relative.startswith(".."))
+        code, preview = self.cli("install", relative)
+        self.assertEqual(code, 0, preview)
+        self.assertEqual(preview["result"]["host"], str(self.host))
+        link = Path(self.tmp.name) / "linked app"
+        link.symlink_to(self.host, target_is_directory=True)
+        self.assertEqual(self.cli("install", str(link))[0], 1)  # a symlinked host stays refused
+        result = subprocess.run([sys.executable, str(self.source / ".migration/scripts/migration.py"), "nosuchcommand"],
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, 2)
+        self.assertFalse(json.loads(result.stderr)["ok"])
 
     def test_failures_return_nonzero_json(self):
         code, error = self.cli("update", str(self.host))

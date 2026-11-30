@@ -8,6 +8,7 @@ Every command prints JSON and exits nonzero on failure.
 """
 import argparse
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -60,7 +61,10 @@ def evals_dir(root):
 
 
 def cmd_deploy(args, root):
-    return distribution.deploy(STUDIO, Path(args.host).expanduser(), args.command, args.apply,
+    # F-9: accept the documented `../existing-app` form. abspath normalizes `..` lexically and does not follow
+    # symlinks, so a symlinked host is still refused by distribution.check_root; the preview shows the real path.
+    host = Path(os.path.abspath(os.path.expanduser(args.host)))
+    return distribution.deploy(STUDIO, host, args.command, args.apply,
                                records.seed_files())
 
 
@@ -149,9 +153,18 @@ def cmd_eval(args, root):
             "exit_code": result.returncode}
 
 
+class JsonArgumentParser(argparse.ArgumentParser):
+    """F-9: usage errors are reported as JSON on stderr (exit 2), like every other failure."""
+
+    def error(self, message):
+        print(json.dumps({"ok": False, "error": message, "usage": self.format_usage().strip()}, indent=2),
+              file=sys.stderr)
+        sys.exit(2)
+
+
 def parser():
-    top = argparse.ArgumentParser(prog="migration.py", description=__doc__,
-                                  formatter_class=argparse.RawDescriptionHelpFormatter)
+    top = JsonArgumentParser(prog="migration.py", description=__doc__,
+                             formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = top.add_subparsers(dest="name", required=True)
     for name in ("install", "update"):
         command = sub.add_parser(name, help=f"Preview or apply a studio {name} into a host repository")
