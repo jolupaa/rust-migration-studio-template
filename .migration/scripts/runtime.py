@@ -627,7 +627,7 @@ def accept(root,key,path):
                 acknowledgment not in (native_review.get("result") or "").splitlines()):
             raise ValueError("The completed independent review must return the report checksum in its Orca result.")
         state["accepted"][key] = {"path":path, "digest":acceptance(root,by_id[key],report),
-                                  "review_dispatch":reviewer}
+                                  "review_dispatch":reviewer, "implementer_dispatch":report.get("implementer")}
         save(root,state)
         return {"task":key,"accepted":path}
 

@@ -191,7 +191,36 @@ class RecordsTest(unittest.TestCase):
                       specification_sha256=hashlib.sha256((self.project / row["specification"]).read_bytes()).hexdigest(),
                       evidence_sha256={k: hashlib.sha256((self.project / k).read_bytes()).hexdigest() for k in row["evidence"]})
         self.save(row["review"], review)
+        self.bind_acceptance(task["id"], implementer="Rust worker", reviewer="QA worker")
         return row, review
+
+    def bind_acceptance(self, task_id, implementer, reviewer):
+        """What `migration.py accept` records after checking the dispatches in Orca (RT-S7)."""
+        common = Path(self.git("rev-parse", "--path-format=absolute", "--git-common-dir"))
+        path = common / "rust-migration-studio/worktree.json"
+        path.parent.mkdir(exist_ok=True)
+        value = json.loads(path.read_text()) if path.exists() else {
+            "worktree": str(self.root), "journal": {"schema_version": 1, "run_id": "run_fixture", "director": "d",
+                                                    "pending": None, "accepted": {}}}
+        value["journal"]["accepted"][task_id] = {"path": "reports/acceptance.json", "digest": "0" * 64,
+                                                 "implementer_dispatch": implementer, "review_dispatch": reviewer}
+        path.write_text(json.dumps(value))
+
+    def test_exploit_rt_s7_parity_reviewers_must_be_orca_verified(self):
+        """RT-S7: review.json names its implementer and reviewers itself. Without the director's Orca-verified
+        acceptance for the task, or with names that differ from the verified dispatches, the pair is not verified."""
+        row, review = self.verified_fixture()
+        self.assertEqual(self.cli("status")["progress"], "1/1")
+        journal = Path(self.git("rev-parse", "--path-format=absolute", "--git-common-dir")) / "rust-migration-studio/worktree.json"
+        journal.unlink()
+        with self.assertRaisesRegex(ValueError, "Orca-verified"):
+            self.cli("status")
+        self.bind_acceptance(review["task_id"], implementer="Another worker", reviewer="QA worker")
+        with self.assertRaisesRegex(ValueError, "implementer"):
+            self.cli("status")
+        self.bind_acceptance(review["task_id"], implementer="Rust worker", reviewer="QA impostor")
+        with self.assertRaisesRegex(ValueError, "reviewer"):
+            self.cli("status")
 
     def test_task_verification_is_bound_to_both_the_contract_and_actual_commands(self):
         row, report = self.verified_fixture()

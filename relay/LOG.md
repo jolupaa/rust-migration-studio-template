@@ -301,4 +301,12 @@ it wrote itself is recorded as a limitation).
   `test_exploit_rt_s6_code_cannot_hide_in_excluded_directory_names` failed. Fix: studio folders still skipped;
   excluded folders recorded as named unknowns with file counts; `.github` flagged as deployment topology; `.env*`
   listed by name, never read.
+- RT-S7 (high) — the parity path trusted self-declared reviewers: `review.json` names its implementer and reviewers as
+  plain strings, only checked to differ, so a worker could write a review with invented names and a pair counted as
+  verified (and the release gate follows). Exploit test `test_exploit_rt_s7_parity_reviewers_must_be_orca_verified`
+  failed. Fix: `record_gate.review` requires the director's Orca-verified acceptance for the task in the shared
+  journal (`<git-common-dir>/rust-migration-studio/worktree.json`), with the review's implementer equal to the
+  verified implementer dispatch and the verified QA dispatch among its reviewers; `runtime.accept` now records
+  `implementer_dispatch`. Residual limit: an agent with shell access could still edit the journal under `.git/`; the
+  protocols forbid it, and it is outside any contract's authorized paths.
 

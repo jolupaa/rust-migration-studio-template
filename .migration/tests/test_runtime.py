@@ -387,7 +387,11 @@ class AcceptanceTests(Fixture):
 
     def test_accepted_prerequisite_unblocks_dependent(self):
         self.api.tasks[0]["status"] = "completed"
-        runtime.accept(self.root,"A",self.report())
+        path = self.report()
+        runtime.accept(self.root,"A",path)
+        report = json.loads((self.root/path).read_text())
+        entry = runtime.state_for(self.root)["accepted"]["A"]  # RT-S7: the gate relies on these verified identities
+        self.assertEqual((entry["implementer_dispatch"], entry["review_dispatch"]), (report["implementer"], report["reviewer"]))
         self.assertEqual(runtime.dispatch_task(self.root,"C")["task_id"],"task_2")
         self.assertEqual(self.api.starts,2)
 

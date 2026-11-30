@@ -1,6 +1,7 @@
 """Local check receipts, independent review records and fail-closed release accounting."""
 from datetime import datetime, timezone
 import hashlib
+import json
 import os
 from pathlib import Path
 import re
@@ -144,6 +145,21 @@ def checked_receipts(root, row, kind, tested):
     return hashes, commands
 
 
+def orca_acceptance(root, task_id):
+    """The director's acceptance entry for a task, from the shared runtime journal in the Git common directory."""
+    common = Path(git(root, "rev-parse", "--path-format=absolute", "--git-common-dir").decode().strip())
+    path = common / "rust-migration-studio" / "worktree.json"
+    if path.is_symlink() or not path.is_file():
+        return None
+    try:
+        value = json.loads(path.read_bytes())
+    except ValueError:
+        return None
+    journal = value.get("journal") if isinstance(value, dict) else None
+    accepted = journal.get("accepted") if isinstance(journal, dict) else None
+    return accepted.get(task_id) if isinstance(accepted, dict) else None
+
+
 def review(root, row, feature, sha, tasks):
     require(row.get("target_commit") == sha, f"Stale target commit for {row['feature_id']}")
     clean_at(root, sha)
@@ -167,6 +183,16 @@ def review(root, row, feature, sha, tasks):
             report.get("specification_sha256") == digest(doc(root, row["specification"])), "Review is stale or incomplete")
     for key in ("implementer", "specification_reviewer", "code_reviewer"):
         require(isinstance(report.get(key), str) and report[key].strip(), f"Missing {key}")
+    # RT-S7: the names in review.json are self-declared. Only the director's Orca-verified acceptance of the task
+    # (`migration.py accept`, which checks the dispatches in Orca) makes them count.
+    accepted = orca_acceptance(root, report["task_id"])
+    require(isinstance(accepted, dict) and accepted.get("implementer_dispatch") and accepted.get("review_dispatch"),
+            f"Review {ref} has no Orca-verified acceptance for {report['task_id']} (run migration.py accept); "
+            "self-declared reviewers do not count")
+    require(report["implementer"] == accepted["implementer_dispatch"],
+            f"Review {ref} names an implementer other than the dispatch Orca recorded for {report['task_id']}")
+    require(accepted["review_dispatch"] in {report["specification_reviewer"], report["code_reviewer"]},
+            f"Review {ref} does not name the Orca-verified QA reviewer dispatch {accepted['review_dispatch']}")
     implementer = report["implementer"].casefold().strip()
     reviewers = {report[k].casefold().strip() for k in ("specification_reviewer", "code_reviewer")}
     require(implementer not in reviewers, "The implementer cannot independently accept the change")
