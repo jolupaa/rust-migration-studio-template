@@ -147,12 +147,27 @@ def postgres(engine):
         subprocess.run([*engine_cmd, 'rm', '-f', container], env=env, capture_output=True, check=True, timeout=60)
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None  # a 3xx is part of the contract under comparison; never follow it
+
+
+# F-8: talk to the loopback endpoint itself: no proxy from the environment, no redirect following.
+OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect)
+
+
+def same(observed, expected):
+    """Type-exact JSON equality: true is not 1, 1.0 is not 1, null is not an omitted field."""
+    canonical = lambda value: json.dumps(value, sort_keys=True, ensure_ascii=False)
+    return canonical(observed) == canonical(expected)
+
+
 def call(base, method, path, body=None, media_type='application/json'):
     data = None if body is None else json.dumps(body).encode()
     request = urllib.request.Request(base + path, data=data, method=method,
                                      headers={'Content-Type': media_type} if data else {})
     try:
-        response = urllib.request.urlopen(request, timeout=10)
+        response = OPENER.open(request, timeout=10)
     except urllib.error.HTTPError as error:
         response = error
     with response:
@@ -170,12 +185,12 @@ def check_db(base):
     for name, suffix, data in [('create-requires-json', '', sample),
                                ('batch-requires-json', '/batch', {'items': [sample]})]:
         observed = call(base, 'POST', '/api/products' + suffix, data, 'text/plain')
-        if observed != [400, 'application/json', {'error': 'invalid_product'}]:
+        if not same(observed, [400, 'application/json', {'error': 'invalid_product'}]):
             raise ValueError(f'database {name} contract mismatch: {observed!r}')
         outcomes[name] = observed
     for name, method, suffix, body, status, expected in DB_EXPECTED:
         observed = call(base, method, '/api/products' + suffix, body)
-        if observed != [status, 'application/json', expected]:
+        if not same(observed, [status, 'application/json', expected]):
             raise ValueError(f'database {name} contract mismatch at {base}: {observed!r} != {[status, expected]!r}')
         outcomes[name] = observed
     return outcomes
@@ -185,13 +200,13 @@ def check_api(base):
     outcomes = {}
     for name, query, status, body in EXPECTED:
         try:
-            response = urllib.request.urlopen(base + '/api/items' + query, timeout=10)
+            response = OPENER.open(base + '/api/items' + query, timeout=10)
         except urllib.error.HTTPError as error:
             response = error
         with response:
             observed = [response.status, response.headers.get_content_type(), json.load(response)]
         expected = [status, 'application/json', {'items': body} if status == 200 else body]
-        if observed != expected:
+        if not same(observed, expected):
             raise ValueError(f'{name} contract mismatch: {observed!r} != {expected!r}')
         outcomes[name] = observed
     return outcomes
@@ -231,7 +246,7 @@ def run(binary, browser, engine=None):
         old = stack.enter_context(service(['node', 'server.cjs'], LEGACY, old_env))
         new = stack.enter_context(service([str(binary.resolve())], REPLACEMENT, new_env))
         before, after = check_api(old), check_api(new)
-        if before != after:
+        if not same(before, after):
             raise ValueError('API comparison failed')
         db_cases, pg, pg_detail = [], 'unmeasured', 'no podman or docker found'
         if database:

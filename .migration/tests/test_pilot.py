@@ -47,3 +47,46 @@ class PilotTest(unittest.TestCase):
     def test_container_engine_pinned_to_local_host(self):
         self.assertEqual(pilot.local_engine('docker'), ['docker', '--context', 'default'])
         self.assertEqual(pilot.local_engine('podman'), ['podman', '--remote=false'])
+
+
+class PilotHttpTest(unittest.TestCase):
+    """F-8: the comparator talks to the loopback endpoint itself and compares JSON types exactly."""
+
+    def setUp(self):
+        import http.server
+        import threading
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                if self.path.startswith('/api/items'):
+                    self.send_response(302)
+                    self.send_header('Location', '/elsewhere')
+                    self.send_header('Content-Type', 'application/json')
+                    self.end_headers()
+                    self.wfile.write(b'{"redirect": true}')
+                else:
+                    self.send_response(200)
+                    self.send_header('Content-Type', 'application/json')
+                    self.end_headers()
+                    self.wfile.write(b'{"items": []}')
+
+            def log_message(self, *args):
+                pass
+
+        self.server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.addCleanup(self.server.server_close)
+        self.addCleanup(self.server.shutdown)
+        self.base = f'http://127.0.0.1:{self.server.server_address[1]}'
+
+    def test_redirects_are_observed_not_followed_and_proxies_ignored(self):
+        unreachable = 'http://127.0.0.1:9'
+        with patch.dict(os.environ, {'HTTP_PROXY': unreachable, 'http_proxy': unreachable, 'NO_PROXY': '', 'no_proxy': ''}):
+            observed = pilot.call(self.base, 'GET', '/api/items')
+        self.assertEqual(observed, [302, 'application/json', {'redirect': True}])
+
+    def test_json_comparison_is_type_exact(self):
+        self.assertTrue(pilot.same([200, 'application/json', {'id': 1}], [200, 'application/json', {'id': 1}]))
+        self.assertFalse(pilot.same([200, 'application/json', {'id': True}], [200, 'application/json', {'id': 1}]))
+        self.assertFalse(pilot.same({'total': 1.0}, {'total': 1}))
+        self.assertFalse(pilot.same({'name': None}, {}))
