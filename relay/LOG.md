@@ -329,4 +329,10 @@ it wrote itself is recorded as a limitation).
   as approved to Python and as rejected to a human. Exploit test `test_exploit_rt_s10_duplicate_json_keys_are_refused`
   failed. Fix: `record_io.strict_loads` refuses duplicate keys; used by every record read and by the runtime's
   journal/config reads and acceptance reports. 87 tests pass.
+- Closed R-16 with a campaign report in docs/VERIFICATION_REPORT.md; refreshed counts (87/87 on Python 3.14 and 3.10,
+  offline evals 11/11, relay tests 15/15); rewrote CHANGELOG to the current state (21 skills, 12 workflows, 9
+  protocols). Credits used in S10: about EUR 3.31 of the EUR 100 limit (Orca's figure at 19:4x).
+**Ended at:** `a89fd12`. **Left half-done:** nothing uncommitted.
+**Next:** only owner decisions remain — P-1 (live Orca test), P-2 (push/CI/PR, unblocks R-13), P-3 (remove /tmp
+worktrees and probe Run `run_5d5c8788e6ac`), P-4 (live-eval budget, R-12/R-15), P-7 (signed owner decisions, RT-S9).
 
