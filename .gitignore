@@ -7,5 +7,3 @@ node_modules/
 target/
 !/.migration/profiles/target/
 .next/
-/relay/*.lock
-/relay/.STATE.*.tmp

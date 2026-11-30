@@ -2,7 +2,7 @@
 
 Measured 2026-11-28 to 2026-11-30 on Linux x86_64 (CachyOS), Orca 1.4.278, Codex CLI 0.172.0, Claude Code
 2.1.332, rustc/cargo 1.99.1, Node 26.8.1, Python 3.14.10 and 3.10. Rows were measured at different commits: each
-recorded result names its commit (`evals/results/*.json`, `relay/LOG.md`). Reproduce a row from a clean checkout of
+recorded result names its commit (`evals/results/*.json`, the table below and the Git history). Reproduce a row from a clean checkout of
 that commit; rerun the test suite at the latest commit for the current state.
 
 ## Ran and passed
