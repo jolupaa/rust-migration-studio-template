@@ -9,12 +9,13 @@ that commit; rerun the test suite at the latest commit for the current state.
 
 | Check | Command | Result |
 | --- | --- | --- |
-| Studio test suite (installer, catalog, records, runtime adapter, evaluator, templates, end-to-end CLI) | `python3 .migration/scripts/migration.py test` | 88/88 pass on Python 3.14 and 3.10 (2026-11-30, after RT-S9) |
+| Studio test suite (installer, catalog, records, runtime adapter, evaluator, templates, end-to-end CLI) | `python3 .migration/scripts/migration.py test` | 89/89 pass on Python 3.14 and 3.10 (2026-11-30); CI green on Linux and macOS |
 | Clean-checkout install, host setup/status/test, refused re-install, update | `test_cli.CliTest` (part of the suite) | pass |
 | Records pipeline on the catalog legacy app: install → setup → discover → baseline → plan → status → release-gate | `test_cli.CliTest.test_records_pipeline_on_the_catalog_fixture` | pass: 2 features (`GET /api/items`, `pages/index.js`), 2 unknowns flagged for analyst review, 4 contracts proposed, progress 0/2, release gate refuses |
 | Configuration, skills, records | `migration.py validate` | pass |
 | Live model catalog validation | `migration.py validate --online` | pass; six Codex roles resolved via `codex app-server model/list` |
 | Offline evaluation | `migration.py eval --offline` | 11/11 cases accept the reference and reject the regression |
+| Live Orca smoke test (P-1) | `migration.py install` into a fixture, `start` (real Claude director), brief limited to one dispatch | pass: Run `run_39e8c508097a` created and bound; 10 contracts registered as native tasks with dependencies; one QA worker dispatched into its own Orca worktree, wrote 30 characterization tests only in its authorized path (re-run independently: 30/30); `resume` reported `needs_acceptance`, no drift, no pending receipt. Finding F-11: Orca did not wake the idle chat director on `worker_done`; a direct mail did |
 | Loopback pilot | `python3 evals/runner/pilot.py --browser <chromium>` | pass: 5 API contract cases, 5 Chromium journeys, wasm32 shared-core check, 11 PostgreSQL parity cases on podman 6.2.1 with `postgres` 17.12 pinned by digest (`evals/results/pilot-2026-11-28-postgres.json`); rerun 2026-11-30 after F-8 (no proxy, no redirects, type-exact comparison): 5 API, 5 browser and 14 database cases, all four measured platforms passed (`evals/results/pilot-2026-11-30.json`) |
 | PostgreSQL cases detect divergence | Replacement mutated to `ORDER BY name COLLATE "C"` (byte order), pilot rerun, mutation reverted | pilot fails at `page-1` (`Málaga map` sorted before `apple crate`) |
 | Tool report | `migration.py doctor --scope studio --scope backend --scope web-csr` | ran; reports `trunk` and `wasm32-unknown-unknown` missing on this host |
@@ -51,7 +52,7 @@ size cap, checksums); evidence capture (output hashed, never stored); live-evalu
 
 | Check | Why |
 | --- | --- |
-| Live Orca worker dispatch end to end | Starts real agents and spends model usage; needs owner approval. The adapter is tested against a double of Orca 1.4.278. |
+| Live Orca: acceptance, integration and multi-worker concurrency | The smoke test dispatched one worker and stopped before review, acceptance and integration (brief scope). |
 | iOS (Xcode, simulator, UniFFI Swift bindings) | Xcode is unavailable on Linux. |
 | Android (Gradle, emulator, Kotlin bindings) | Android SDK/NDK paths not configured on this host. |
 | WASM CSR app build | The shared core compiles for wasm32 (measured); no Leptos CSR app exists in the fixture and Trunk is not installed. |

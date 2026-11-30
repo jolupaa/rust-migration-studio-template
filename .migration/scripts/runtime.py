@@ -703,5 +703,18 @@ def resume(root,adopt=False):
         if state.get("pending"):
             actions.append(f"Unconfirmed {state['pending']['kind']} receipt for {state['pending']['key']}. "
                            "Check it with orca orchestration request-show before retrying.")
+        waiting = waiting_reports(root,state["run_id"])
+        if waiting:
+            actions.append(f"{len(waiting)} worker report(s) are unread in the Run's coordinator mailbox; the director may "
+                           "not have been woken. In the director session run `orca orchestration check`, then continue.")
         return {"run_id":state["run_id"],"director":state["director"],"head":head,"pending":state.get("pending"),
-                "tasks":rows,"unmanaged_workers":unmanaged,"actions":actions or ["No recovery needed."]}
+                "tasks":rows,"unmanaged_workers":unmanaged,"worker_reports_waiting":waiting,
+                "actions":actions or ["No recovery needed."]}
+
+
+def waiting_reports(root,run_id):
+    """F-11: in the live smoke test (Orca 1.4.278) an idle chat director was not woken by worker_done. List unread
+    worker reports in the coordinator mailbox so resume makes them visible. Read-only: inbox does not consume mail."""
+    rows = orca(root,"orchestration","inbox","--terminal","run:"+run_id).get("messages") or []
+    return [{"id":row.get("id"),"subject":row.get("subject")} for row in rows
+            if row.get("type") == "worker_done" and not row.get("read")]

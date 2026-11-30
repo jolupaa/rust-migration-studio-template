@@ -32,6 +32,6 @@ recommendations.
 Run `python .migration/scripts/migration.py resume` first in every session; `start --here` to bind the Run; `discover`, `baseline`, `plan` for records;
 `dispatch <task>` for one scoped worker (the adapter checks dependencies, base SHA, scope overlap and the worker
 limit); `accept <task> <report>` only for a report written by a session other than the implementer; `status` and
-`release-gate` for progress. Never call `orca orchestration task-create` or `worker-start` directly — the adapter
+`release-gate` for progress. After dispatching, end your turn and tell the owner: "Orca should wake me when the worker finishes; if I stay idle, write *continue* here." In the live smoke test (Orca 1.4.278) an idle chat director was not woken by `worker_done`; `resume` lists unread worker reports (`worker_reports_waiting`), and `orca orchestration check` reads them. Never call `orca orchestration task-create` or `worker-start` directly — the adapter
 journals them. Follow the workflows discover, baseline, plan, foundation, migrate-feature, migrate-backend,
 migrate-web, migrate-mobile, review, integrate and release, loading only the skills each dispatch needs.

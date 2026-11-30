@@ -22,6 +22,7 @@ class OrcaDouble:
         self.workers = []
         self.bound = None
         self.fail_after_create = False
+        self.inbox = []
         self.starts = 0
         self.agents = [{"orcaSessionId":"fixture-director","worktreeId":"fixture-worktree",
                         "agent":"codex","kind":"chat"}]
@@ -29,6 +30,8 @@ class OrcaDouble:
     def __call__(self, root, group, verb, *args):
         def flag(key):
             return args[args.index(key) + 1]
+        if verb == "inbox":
+            return {"messages": list(self.inbox), "count": len(self.inbox)}
         if (group, verb) == ("agent", "list"):
             return {"agents": self.agents, "truncated": False}
         if (group, verb) == ("worktree", "current"):
@@ -206,6 +209,20 @@ class RuntimeTests(Fixture):
 class ResumeTests(Fixture):
     def rows(self, report):
         return {row["id"]: row for row in report["tasks"]}
+
+    def test_resume_reports_worker_results_the_director_was_not_woken_for(self):
+        """F-11 (live smoke test, Orca 1.4.278): an idle chat director was not woken by worker_done. resume must show
+        unread worker reports in the coordinator mailbox and say how to continue."""
+        self.contract("A",["backend/**"])
+        runtime.start_here(self.root)
+        self.api.inbox = [{"id":"msg_1","type":"worker_done","subject":"A characterized: 30/30 pass","read":0},
+                          {"id":"msg_2","type":"worker_done","subject":"already handled","read":1},
+                          {"id":"msg_3","type":"status","subject":"not a report","read":0}]
+        report = runtime.resume(self.root)
+        self.assertEqual(report["worker_reports_waiting"], [{"id":"msg_1","subject":"A characterized: 30/30 pass"}])
+        self.assertTrue(any("worker report" in action for action in report["actions"]))
+        self.api.inbox = []
+        self.assertEqual(runtime.resume(self.root)["worker_reports_waiting"], [])
 
     def test_resume_without_run_changes_nothing(self):
         report = runtime.resume(self.root)

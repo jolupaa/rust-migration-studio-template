@@ -27,6 +27,10 @@ First pre-release of the studio.
   budgeted live comparison runner, and a loopback pilot comparing API, Chromium SSR, a wasm32 shared core and
   PostgreSQL behavior through a proxy-free, non-redirecting, type-exact client.
 
+- Live Orca smoke test: a real director bound a Run, registered the task graph and dispatched a QA worker that
+  delivered within its scope. `resume` now lists worker reports left unread when Orca does not wake a chat director.
+- Real paths are resolved consistently, so hosts under symlinked directories (macOS `/var`, `/tmp`) work.
+
 ### Security
 
 Studio red-team campaign RT-S1…RT-S10 (details in `docs/VERIFICATION_REPORT.md`): all ten findings fixed with exploit

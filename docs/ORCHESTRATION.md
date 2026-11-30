@@ -20,6 +20,11 @@ The Git common directory keeps the director lock, owning worktree path and runti
 
 On older installations, run `resume` in the original worktree after upgrading and before removing it. The first journal write migrates its local `.migration/state/runtime.json` under the repository lock. If the old worktree was already lost, restore its local journal and original path from backup. A missing legacy journal needs manual reconciliation with the owner.
 
+Waking the director: when a worker finishes, its `worker_done` report goes to the Run's coordinator mailbox. In the live
+smoke test on Orca 1.4.278 that did not wake an idle **chat** director; mail sent to the director's session did. If the
+director stays idle after a worker finishes, write *continue* in its chat. `migration.py resume` lists unread worker
+reports under `worker_reports_waiting`.
+
 Lifecycle: `planned → ready → dispatched → implemented → verifying → verified → integrated`, plus `blocked`,
 `changes_requested`, `cancelled` and `failed`. These are studio states, not Orca task statuses.
 Red-team campaigns (`.migration/workflows/red-team.md`) run as `redteam` contracts scoped to test paths; findings
