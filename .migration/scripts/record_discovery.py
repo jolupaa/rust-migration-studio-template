@@ -38,6 +38,12 @@ def inventory(root, sha):
         meta, raw = line.split(b"\t", 1)
         mode, typ, oid, size = meta.split()
         name = raw.decode(errors="backslashreplace")
+        if any(ord(c) < 32 or ord(c) == 127 for c in name):
+            # RT-S8: control characters in a path must not reach labels, contracts or worker prompts, and one odd
+            # file name must not block the whole pipeline. Record it with the characters replaced; never parse it.
+            shown = "".join("?" if ord(c) < 32 or ord(c) == 127 else c for c in name)
+            unknown.append({"path": shown, "reason": "Path contains control characters; inspect and rename manually"})
+            continue
         p = PurePosixPath(name)
         if set(p.parts) & STUDIO_DIRS:
             continue

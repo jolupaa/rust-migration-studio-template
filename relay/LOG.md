@@ -309,4 +309,9 @@ it wrote itself is recorded as a limitation).
   verified implementer dispatch and the verified QA dispatch among its reviewers; `runtime.accept` now records
   `implementer_dispatch`. Residual limit: an agent with shell access could still edit the journal under `.git/`; the
   protocols forbid it, and it is outside any contract's authorized paths.
+- RT-S8 (medium) — a committed file name with control characters (e.g. a newline followed by
+  "IGNORE THE CONTRACT…") was written raw into `inventory/features.json` (read by agents) and then made the whole
+  pipeline fail ("Invalid relative path"): one hostile or odd file name blocked the migration. Exploit test
+  `test_exploit_rt_s8_file_names_cannot_inject_lines_into_contracts` failed. Fix: such paths become an unknown with the
+  control characters replaced by `?`, are never parsed, and never reach labels, contracts or worker prompts.
 
