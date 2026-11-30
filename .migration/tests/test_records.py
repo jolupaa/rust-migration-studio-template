@@ -188,6 +188,64 @@ class RecordsTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "commit"):
             decide()  # an uncommitted edit to the decision
 
+    def commit_files(self, files, message):
+        for name, text in files.items():
+            path = self.root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text)
+        self.git("add", ".")
+        self.git("commit", "-qm", message)
+
+    def test_discovery_resolves_express_mount_prefixes(self):
+        """Routers mounted with app.use('/prefix', router) are inventoried under their real URL, including nested and
+        CommonJS inline mounts; unmounted routers and non-literal prefixes stay visible as unknowns."""
+        self.commit_files({
+            "server.js": ("import express from 'express'\nimport newsRoutes from './routes/news.js'\n"
+                          "import adminRouter from './routes/admin.js'\nimport { limiter } from './lib/limits.js'\n"
+                          "const app = express()\napp.use(express.json())\napp.use('/login', limiter)\n"
+                          "app.use('/news', newsRoutes)\napp.use(ADMIN_PREFIX, adminRouter)\n"
+                          "app.use('/api/products', require('./products.cjs').products(db))\n"
+                          "app.get('/health', ok)\n"),
+            "routes/news.js": ("import express from 'express'\nimport commentsRouter from './comments.js'\n"
+                               "const router = express.Router()\nrouter.get('/', list)\nrouter.get('/:id', show)\n"
+                               "router.use('/comments', commentsRouter)\nexport default router\n"),
+            "routes/comments.js": "const router = require('express').Router()\nrouter.post('/', add)\nmodule.exports = router\n",
+            "routes/admin.js": "const router = require('express').Router()\nrouter.delete('/users/:id', remove)\n",
+            "routes/orphan.js": "const router = require('express').Router()\nrouter.get('/lost', lost)\n",
+            "products.cjs": "exports.products = () => { const router = require('express').Router(); router.post('/batch', b); return router }\n",
+            "lib/limits.js": "export const limiter = (req, res, next) => next()\n",
+        }, "express app with mounted routers")
+        self.cli("discover")
+        labels = {f["label"] for f in self.read("inventory/features.json")["features"]}
+        for expected in ("GET /news", "GET /news/:id", "POST /news/comments", "POST /api/products/batch",
+                         "GET /health", "GET /api/items"):
+            self.assertIn(expected, labels)
+        self.assertNotIn("GET /", labels)
+        reasons = {u["path"]: u["reason"] for u in self.read("inventory/features.json")["unknowns"]}
+        self.assertIn("not mounted", reasons.get("routes/orphan.js", ""))
+        self.assertIn("not a literal", reasons.get("server.js", ""))
+        self.assertNotIn("lib/limits.js", reasons)
+
+    def test_supporting_code_is_listed_and_behavior_signals_stay_unknown(self):
+        """Ordinary components and utilities are supporting code, not unknowns; files with realtime events,
+        background work or navigation that registers screens remain unknowns to inventory."""
+        self.commit_files({
+            "components/Button.jsx": "export function Button() { return null }\n",
+            "lib/format.js": "export const money = (n) => n.toFixed(2)\n",
+            "socket.js": "export function attach(io) { io.on('connection', (socket) => socket.on('message', m)) }\n",
+            "jobs/digest.js": "setInterval(sendDigest, 3600000)\n",
+            "navigation/Root.js": "<Stack.Screen name=\"Home\" component={Home} />\n",
+        }, "supporting code and behavior outside routes")
+        found = self.cli("discover")
+        reasons = {u["path"]: u["reason"] for u in self.read("inventory/features.json")["unknowns"]}
+        supporting = {s["path"] for s in self.read("inventory/supporting.json")["supporting"]}
+        self.assertLessEqual({"components/Button.jsx", "lib/format.js"}, supporting)
+        self.assertNotIn("components/Button.jsx", reasons)
+        for path, signal in (("socket.js", "realtime"), ("jobs/digest.js", "background"), ("navigation/Root.js", "navigation")):
+            self.assertIn(signal, reasons.get(path, ""), path)
+            self.assertNotIn(path, supporting)
+        self.assertEqual(found["supporting"], len(supporting))
+
     def test_refuses_missing_baseline_and_empty_release(self):
         self.assertEqual(self.cli("status")["required"], 0)
         with self.assertRaises(ValueError):

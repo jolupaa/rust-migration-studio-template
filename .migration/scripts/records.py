@@ -33,7 +33,7 @@ def seed_files():
                                           "red_team": {"status": "pending"},
                                           "discovery_reviewed": False, "compatibility_reviewed": False, "owner_decision": None}),
     }
-    for name in ("features", "routes", "screens", "dependencies", "integrations"):
+    for name in ("features", "routes", "screens", "dependencies", "integrations", "supporting"):
         data = {"schema_version": V, "source_commit": None, name: []}
         if name == "features":
             data["unknowns"] = []

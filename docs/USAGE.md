@@ -5,7 +5,8 @@
 2. **Describe the migration** to the director: repositories, platforms, target profile, accepted behavior changes,
    constraints, budget and the first vertical slice. The director records the agreed brief in
    `migration-project/brief.md`.
-3. **Discover and baseline**: `migration.py discover` inventories committed source; analysts refine the inventory;
+3. **Discover and baseline**: `migration.py discover` inventories committed source (Express routes under their real
+   URLs, pages, screens; ordinary files go to `inventory/supporting.json`, behavior it cannot place to the unknowns); analysts refine the inventory;
    `migration.py baseline` freezes the source SHA, lockfiles, toolchain and required feature/platform pairs.
 4. **Plan**: `migration.py plan` proposes characterization and review contracts in `migration-project/plan/tasks.json`.
    The director adds implementation contracts (see `.migration/templates/task-contract.json`).
