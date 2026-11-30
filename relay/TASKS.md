@@ -125,7 +125,7 @@ P-4 budget): run the red-team agent against the fixture and score recall and fal
 **Done when:** the offline case passes in `eval --offline`; the live run is recorded or left pending P-4.
 
 ### R-16 · Red-team the studio itself
-**Status:** In progress (Claude S10). Fixed: RT-S6, RT-S7, RT-S8 (+Unicode), RT-S10; open: RT-S9 (forgeable owner approvals) pending P-7. Log: S10 in relay/LOG.md.
+**Status:** Done except RT-S9 (open, owner P-7). Campaign report: docs/VERIFICATION_REPORT.md \"Red-team campaign on the studio\". Limitation: Claude attacked code it partly wrote (O-8).
 **Why:** the installer, records and Orca adapter handle untrusted repositories; they are an attack surface too.
 **Steps:** follow `.migration/workflows/red-team.md` against this template: path traversal and symlink tricks in the
 installer, malicious `migration-project/` records, forged evidence receipts and acceptance reports, prompt-injection
@@ -262,4 +262,5 @@ with owner approval.
 | R-07: PostgreSQL parity in the pilot (disposable container, 11 cases, both stacks) | `git log --grep R-07` | Claude |
 | R-06: portable `catalog-domain` crate, wasm32 check in pilot and CI | `git log --grep R-06` | Claude |
 | R-11: two more pinned packs, manifest allows `references/*.md`, candidate review | `git log --grep R-11` | Claude |
+| R-16: red-team campaign RT-S1…RT-S10 (RT-S9 open, P-7) | `git log --grep RT-S` | Codex, Claude |
 | Self-running relay: `relay/turn.py`, `relay/STATE.json`, two Orca automations (O-5, A-12) | see `git log -- relay/turn.py` | Claude |

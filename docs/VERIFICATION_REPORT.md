@@ -9,7 +9,7 @@ that commit; rerun the test suite at the latest commit for the current state.
 
 | Check | Command | Result |
 | --- | --- | --- |
-| Studio test suite (installer, catalog, records, runtime adapter, evaluator, templates, end-to-end CLI) | `python3 .migration/scripts/migration.py test` | 62/62 pass on Python 3.14 and 3.10 |
+| Studio test suite (installer, catalog, records, runtime adapter, evaluator, templates, end-to-end CLI) | `python3 .migration/scripts/migration.py test` | 87/87 pass on Python 3.14 and 3.10 at `6e89448` (2026-11-30) |
 | Clean-checkout install, host setup/status/test, refused re-install, update | `test_cli.CliTest` (part of the suite) | pass |
 | Records pipeline on the catalog legacy app: install → setup → discover → baseline → plan → status → release-gate | `test_cli.CliTest.test_records_pipeline_on_the_catalog_fixture` | pass: 2 features (`GET /api/items`, `pages/index.js`), 2 unknowns flagged for analyst review, 4 contracts proposed, progress 0/2, release gate refuses |
 | Configuration, skills, records | `migration.py validate` | pass |
@@ -24,6 +24,28 @@ markers, symlinks and wrong roots, lost Orca run receipts, unknown mutations not
 repeated dispatch, unaccepted prerequisites, base drift, lost and unmanaged workers, director identity and adoption,
 self-review, changed evidence, stale SHAs, dirty trees, removed or downgraded parity pairs, task-graph cycles,
 unapproved spending in live evaluations and critical failures that must not be averaged away.
+
+## Red-team campaign on the studio (R-16)
+
+Each finding was proved with an exploit test that failed before the fix and passes after it; the tests stay in the
+suite as regressions. Attacker for RT-S1 and RT-S6…RT-S10: Claude; RT-S2…RT-S5: Codex. Claude also wrote much of the
+code it attacked, so those parts lack an independent attacker (owner decision O-8 stopped the second agent).
+
+| ID | Severity | Finding | Status |
+| --- | --- | --- | --- |
+| RT-S1 | High | Acceptance identities were self-declared; a worker could accept its own work | Fixed (`f56c736`, hardened later) |
+| RT-S2 | High | Current Run misread from Orca, so a session could bind a second Run | Fixed (`de45ebe`) |
+| RT-S3 | Medium | Native task dependencies misparsed; every task looked changed | Fixed (`de45ebe`) |
+| RT-S4 | High | A linked worktree could start a second director on the same Run | Fixed (`de45ebe`) |
+| RT-S5 | Medium | Records-only commits blocked every dispatch | Fixed (`de45ebe`) |
+| RT-S6 | Medium | Code under nested `build/`, `vendor/`, `dist/`, `.github/` vanished from discovery | Fixed (`81ca6b5`) |
+| RT-S7 | High | Parity reviews trusted self-declared reviewers | Fixed (`fe37cc9`): bound to the Orca-verified acceptance |
+| RT-S8 | Medium | Control and invisible Unicode characters in file names reached records and blocked discovery | Fixed (`af4be81`, `6e89448`) |
+| RT-S9 | High | Owner approvals are files any agent can write; Orca gates are CLI-resolvable | **Open, design limit** — signed decisions proposed (P-7) |
+| RT-S10 | Medium | Duplicate JSON keys let a record read differently to humans and to the gate | Fixed (`6e89448`) |
+
+Surfaces attacked with no finding: installer paths, symlinks and journal replay; pinned pack downloads (no redirects,
+size cap, checksums); evidence capture (output hashed, never stored); live-evaluation receipt parsing.
 
 ## Not run — not claimed
 
