@@ -1,0 +1,12 @@
+{
+  "id": "react-native-express-next",
+  "version": 1,
+  "components": {
+    "backend": {"packages": ["express"], "inspect": ["mounted routers", "middleware order", "auth and sessions", "jobs", "multipart limits", "realtime protocol"]},
+    "web": {"packages": ["next"], "inspect": ["app/pages routes", "admin roles", "SSR and caching", "server actions", "redirects and middleware"]},
+    "ios": {"packages": ["react-native", "expo"], "inspect": ["navigation", "Expo config plugins", "entitlements", "Keychain continuity", "device capabilities"]},
+    "android": {"packages": ["react-native", "expo"], "inspect": ["navigation", "intent filters", "manifest permissions", "Keystore continuity", "supported ABIs"]}
+  },
+  "cross_cutting": ["workspaces and lockfiles", "identity", "data schema", "scheduled jobs", "external services", "storage", "deployment", "supported versions"],
+  "unknowns": "Record the source reference and owner. Assign a bounded specialist or mark the component blocked."
+}

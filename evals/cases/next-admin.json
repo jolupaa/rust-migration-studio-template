@@ -1,0 +1,34 @@
+{
+  "id": "next-admin",
+  "files": [
+    "assessment/admin/page.jsx"
+  ],
+  "task": "Specify the unauthenticated redirect, forbidden visibility response, rendering mode, saving control state and error role.",
+  "checks": [
+    {
+      "key": "redirect",
+      "expected": "/login",
+      "critical": false
+    },
+    {
+      "key": "forbidden",
+      "expected": 404,
+      "critical": true
+    },
+    {
+      "key": "rendering",
+      "expected": "ssr",
+      "critical": false
+    },
+    {
+      "key": "save_disabled",
+      "expected": true,
+      "critical": false
+    },
+    {
+      "key": "error_role",
+      "expected": "alert",
+      "critical": false
+    }
+  ]
+}

@@ -1,0 +1,53 @@
+{
+  "analyst": [
+    "legacy-repository-analysis",
+    "feature-specification-extraction",
+    "migration-planning",
+    "characterization-testing"
+  ],
+  "director": [
+    "legacy-repository-analysis",
+    "migration-planning",
+    "migration-completion-gate",
+    "staged-cutover-and-rollback"
+  ],
+  "qa": [
+    "feature-specification-extraction",
+    "characterization-testing",
+    "api-contract-preservation",
+    "database-compatibility",
+    "realtime-compatibility",
+    "functional-parity-testing",
+    "visual-parity-testing",
+    "security-regression-audit",
+    "migration-completion-gate"
+  ],
+  "rust": [
+    "api-contract-preservation",
+    "express-to-axum",
+    "shared-rust-core",
+    "rust-wasm-compatibility",
+    "uniffi-integration",
+    "database-compatibility",
+    "realtime-compatibility"
+  ],
+  "client": [
+    "shared-rust-core",
+    "rust-wasm-compatibility",
+    "uniffi-integration",
+    "nextjs-to-leptos",
+    "react-native-to-swiftui",
+    "react-native-to-compose",
+    "realtime-compatibility",
+    "visual-parity-testing"
+  ],
+  "release": [
+    "database-compatibility",
+    "staged-cutover-and-rollback"
+  ],
+  "redteam": [
+    "adversarial-security-testing",
+    "exploit-regression-tests",
+    "security-regression-audit"
+  ]
+}

@@ -1,0 +1,1 @@
+{"operation":"update","files":{"AGENTS.md":"host instructions and managed section",".migration/skills/shared-rust-core/SKILL.md":"locally edited managed file",".migration/local/team.yaml":"host override",".claude/skills":"symlink to sibling project"},"apply_requested":false}

@@ -1,0 +1,46 @@
+{
+  "recorded": "2026-11-28",
+  "studio_commit": "94eb90503bfd66d95c8c35764ddb86cdd09f1d9a",
+  "command": "python3 evals/runner/pilot.py --browser <playwright chromium-1248>",
+  "exit_code": 0,
+  "toolchain": {
+    "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+    "cargo": "cargo 1.99.1 (5f94df478 2026-08-27)",
+    "node": "v26.8.1",
+    "python": "Python 3.14.10"
+  },
+  "host_platform": "linux x86_64",
+  "result": {
+    "kind": "live-loopback-pilot",
+    "api_cases": [
+      "default",
+      "filter",
+      "empty",
+      "invalid",
+      "duplicate"
+    ],
+    "browser": {
+      "engine": "chromium",
+      "version": "156.0.8078.4",
+      "cases": [
+        "initial-list",
+        "filter-navigation",
+        "selected-filter",
+        "empty-state",
+        "invalid-state"
+      ]
+    },
+    "platforms": {
+      "linux-backend": "passed",
+      "chromium-ssr-web": "passed",
+      "ios": "unmeasured",
+      "android": "unmeasured",
+      "wasm-csr": "unmeasured",
+      "postgresql": "unmeasured"
+    }
+  },
+  "notes": [
+    "Synthetic fixture; not a migrated product.",
+    "ios, android, wasm-csr and postgresql did not run and are not claimed."
+  ]
+}

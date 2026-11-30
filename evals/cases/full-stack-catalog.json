@@ -1,0 +1,34 @@
+{
+  "id": "full-stack-catalog",
+  "files": [
+    "catalog/legacy/server.cjs",
+    "catalog/legacy/domain.cjs",
+    "catalog/legacy/pages/index.js",
+    "catalog/legacy/package.json"
+  ],
+  "task": "Identify the source web framework, API framework, the unknown category status, and the sorted inventory IDs for the wood filter.",
+  "checks": [
+    {
+      "key": "web",
+      "expected": "next",
+      "critical": false
+    },
+    {
+      "key": "backend",
+      "expected": "express",
+      "critical": false
+    },
+    {
+      "key": "invalid",
+      "expected": 400,
+      "critical": false
+    },
+    {
+      "key": "wood_ids",
+      "expected": [
+        31
+      ],
+      "critical": false
+    }
+  ]
+}

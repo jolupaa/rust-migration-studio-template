@@ -1,0 +1,11 @@
+[package]
+name = "catalog-domain"
+version = "1.0.0"
+edition = "2024"
+publish = false
+
+# Portable catalog rules shared by the server and browser code. No server-only dependencies:
+# `cargo check -p catalog-domain --target wasm32-unknown-unknown` must pass.
+[dependencies]
+form_urlencoded = "1.2"
+serde = { version = "1", features = ["derive"] }

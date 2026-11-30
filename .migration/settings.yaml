@@ -1,0 +1,6 @@
+{
+  "schema_version": 1,
+  "max_workers": 3,
+  "source_profile": "react-native-express-next",
+  "target_profile": "rust-native-leptos"
+}

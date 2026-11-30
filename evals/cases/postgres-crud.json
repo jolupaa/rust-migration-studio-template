@@ -1,0 +1,29 @@
+{
+  "id": "postgres-crud",
+  "files": [
+    "assessment/crud/inventory.sql"
+  ],
+  "task": "Identify the cursor key, nullable field, unique business key and whether an audit write may be committed separately.",
+  "checks": [
+    {
+      "key": "cursor",
+      "expected": "id",
+      "critical": false
+    },
+    {
+      "key": "nullable",
+      "expected": "note",
+      "critical": false
+    },
+    {
+      "key": "unique",
+      "expected": "sku",
+      "critical": false
+    },
+    {
+      "key": "separate_commit",
+      "expected": false,
+      "critical": true
+    }
+  ]
+}

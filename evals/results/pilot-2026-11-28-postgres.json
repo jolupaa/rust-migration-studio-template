@@ -1,0 +1,45 @@
+{
+  "kind": "live-loopback-pilot",
+  "api_cases": [
+    "default",
+    "filter",
+    "empty",
+    "invalid",
+    "duplicate"
+  ],
+  "db_cases": [
+    "page-1",
+    "page-2",
+    "bad-limit",
+    "limit-too-large",
+    "repeated-limit",
+    "create-omitted-note",
+    "duplicate-sku",
+    "missing-name",
+    "batch-rolls-back",
+    "batch-creates",
+    "integrity"
+  ],
+  "browser": {
+    "engine": "chromium",
+    "version": "156.0.8078.4",
+    "cases": [
+      "initial-list",
+      "filter-navigation",
+      "selected-filter",
+      "empty-state",
+      "invalid-state"
+    ]
+  },
+  "wasm_detail": "cargo check -p catalog-domain --target wasm32-unknown-unknown; no server-only dependencies",
+  "postgresql_detail": "podman docker.io/library/postgres@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7, one seeded database per app",
+  "platforms": {
+    "linux-backend": "passed",
+    "chromium-ssr-web": "passed",
+    "ios": "unmeasured",
+    "android": "unmeasured",
+    "wasm32-shared-core": "passed",
+    "wasm-csr-app": "unmeasured",
+    "postgresql": "passed"
+  }
+}

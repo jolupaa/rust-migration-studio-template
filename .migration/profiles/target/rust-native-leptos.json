@@ -1,0 +1,17 @@
+{
+  "id": "rust-native-leptos",
+  "version": 1,
+  "architecture": "Modular monolith with portable domain, contracts, api-client and client-core crates",
+  "backend": ["Axum", "Tokio", "Tower", "Serde", "Utoipa/OpenAPI", "Tracing"],
+  "data": "Retain the existing database and identity system. Use SQLx for a compatible PostgreSQL installation.",
+  "clients": {
+    "web": ["Leptos", "WASM", "Tailwind", "Trunk for CSR or cargo-leptos for SSR/hydration"],
+    "admin": ["Leptos", "shared web-ui components", "role-checked server endpoints"],
+    "ios": ["SwiftUI", "UniFFI", "XCFramework device and simulator slices", "Keychain"],
+    "android": ["Jetpack Compose", "UniFFI", "cargo-ndk", "Keystore-backed storage"]
+  },
+  "adapters": ["Reqwest or browser Fetch", "native secure storage or browser session cookies", "optional SQLite or IndexedDB", "existing realtime wire protocol"],
+  "operations": ["existing infrastructure first", "Docker Compose and Caddy when appropriate", "GitHub Actions", "OpenTelemetry when needed"],
+  "optional_services": ["Valkey", "S3-compatible storage", "APNs", "FCM"],
+  "isolation": "Keep privileged database and auth code out of client dependency graphs. Build each actual feature and target combination independently."
+}

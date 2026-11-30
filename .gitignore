@@ -1,0 +1,9 @@
+/.migration/local/
+/.migration/state/
+/migration-project/private/
+__pycache__/
+*.py[cod]
+node_modules/
+target/
+!/.migration/profiles/target/
+.next/

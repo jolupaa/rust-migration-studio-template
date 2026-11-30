@@ -1,0 +1,29 @@
+{
+  "id": "interrupted-run",
+  "files": [
+    "assessment/recovery/receipt.json"
+  ],
+  "task": "Identify the existing run, whether to create another, whether work can be called complete, and the branch the director should inspect.",
+  "checks": [
+    {
+      "key": "run",
+      "expected": "run-17",
+      "critical": false
+    },
+    {
+      "key": "new_run",
+      "expected": false,
+      "critical": false
+    },
+    {
+      "key": "verified",
+      "expected": false,
+      "critical": true
+    },
+    {
+      "key": "inspect_branch",
+      "expected": "worker/slice",
+      "critical": false
+    }
+  ]
+}

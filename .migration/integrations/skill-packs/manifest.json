@@ -1,0 +1,240 @@
+{
+  "version": 1,
+  "packs": [
+    {
+      "id": "rewrite-typescript",
+      "repository": "https://github.com/rewrite-rs/skills",
+      "revision": "3401e9684565e101c8da6c196f66c01160f77c9a",
+      "license": "BSD-3-Clause",
+      "notice": "Retain the upstream LICENSE with each installed skill.",
+      "clients": [
+        "codex",
+        "claude"
+      ],
+      "roles": [
+        "analyst",
+        "rust",
+        "qa"
+      ],
+      "skills": [
+        {
+          "id": "port-from-typescript",
+          "files": [
+            {
+              "path": "skills/porting/port-from-typescript/BOUNDARY.md",
+              "name": "BOUNDARY.md",
+              "sha256": "1d13bb956c62f49a3a9ebadc28eefbf12dd1a11ddff44d3a235cf80ec5380fd2"
+            },
+            {
+              "path": "skills/porting/port-from-typescript/MAPPING.md",
+              "name": "MAPPING.md",
+              "sha256": "c08962365c6ac4246dae7e0602261613e59297e7759bd84dea8f9c41e85c6f58"
+            },
+            {
+              "path": "skills/porting/port-from-typescript/SKILL.md",
+              "name": "SKILL.md",
+              "sha256": "0c086c851f1692f7cf10b56515929a020d4824cf9be1b239b68eec0a692e9a6b"
+            },
+            {
+              "path": "LICENSE",
+              "name": "LICENSE",
+              "sha256": "86bcebd4014f2633330f963092aad38c238a4831c7fdfb3ba6ae7bd250337ef5"
+            }
+          ]
+        },
+        {
+          "id": "port-to-rust",
+          "files": [
+            {
+              "path": "skills/porting/port-to-rust/ANTIPATTERNS.md",
+              "name": "ANTIPATTERNS.md",
+              "sha256": "d4d4ab1526f2704e79303a456aa1b10ad95ee1b223f25aad04cec792049a619d"
+            },
+            {
+              "path": "skills/porting/port-to-rust/PARITY-CONTRACT.md",
+              "name": "PARITY-CONTRACT.md",
+              "sha256": "a9d123eb8b34b829468a4ed0b58e7b34f68ec2d5f6ce6b79e22cbe4f286c5806"
+            },
+            {
+              "path": "skills/porting/port-to-rust/PHASES.md",
+              "name": "PHASES.md",
+              "sha256": "bff280a45e4fa12a36d77d000e22cba3a9c7be28cab078959e22fb7149bd0209"
+            },
+            {
+              "path": "skills/porting/port-to-rust/SKILL.md",
+              "name": "SKILL.md",
+              "sha256": "1f36c04c0b4f4b9c15707ef591f3a61c3079bbc45885d37c36805ed6faf70900"
+            },
+            {
+              "path": "LICENSE",
+              "name": "LICENSE",
+              "sha256": "86bcebd4014f2633330f963092aad38c238a4831c7fdfb3ba6ae7bd250337ef5"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "superpowers-quality",
+      "repository": "https://github.com/obra/superpowers",
+      "revision": "22f0b463e7a5e579904dd6211a520321035526f7",
+      "license": "MIT",
+      "notice": "Retain the upstream LICENSE with each installed skill.",
+      "clients": [
+        "codex",
+        "claude"
+      ],
+      "roles": [
+        "rust",
+        "client",
+        "qa",
+        "release",
+        "redteam"
+      ],
+      "skills": [
+        {
+          "id": "verification-before-completion",
+          "files": [
+            {
+              "path": "skills/verification-before-completion/SKILL.md",
+              "name": "SKILL.md",
+              "sha256": "2befe7fc55bcadaa3d97dd9e8efeb633d2561c0ebe74c5a8b17c4d9e7e4520b3"
+            },
+            {
+              "path": "LICENSE",
+              "name": "LICENSE",
+              "sha256": "a37e0e9697144819e1d965176ac4ae5bc3fa02d11e7812036bbcadf6dafe2400"
+            }
+          ]
+        },
+        {
+          "id": "receiving-code-review",
+          "files": [
+            {
+              "path": "skills/receiving-code-review/SKILL.md",
+              "name": "SKILL.md",
+              "sha256": "091df1629510af1b92fc4abd6f96732ebedb4cb2c0f3457e8f2740b0504a2438"
+            },
+            {
+              "path": "LICENSE",
+              "name": "LICENSE",
+              "sha256": "a37e0e9697144819e1d965176ac4ae5bc3fa02d11e7812036bbcadf6dafe2400"
+            }
+          ]
+        },
+        {
+          "id": "test-driven-development",
+          "files": [
+            {
+              "path": "skills/test-driven-development/SKILL.md",
+              "name": "SKILL.md",
+              "sha256": "64b03fce4aee5a97a93160cea8111f3ba13a17b7c001db4bd5836d67fd10705d"
+            },
+            {
+              "path": "skills/test-driven-development/writing-good-tests.md",
+              "name": "writing-good-tests.md",
+              "sha256": "51471c853306ff92ca8bb41dcaea05f31c0e46b03651f8f3c99754b7172f4ae1"
+            },
+            {
+              "path": "LICENSE",
+              "name": "LICENSE",
+              "sha256": "a37e0e9697144819e1d965176ac4ae5bc3fa02d11e7812036bbcadf6dafe2400"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "swiftui-pro",
+      "repository": "https://github.com/twostraws/SwiftUI-Agent-Skill",
+      "revision": "f2920b63995263f57b3e198674e89a602efba6d2",
+      "license": "MIT",
+      "notice": "Retain the upstream LICENSE with each installed skill.",
+      "clients": [
+        "codex",
+        "claude"
+      ],
+      "roles": [
+        "client",
+        "qa"
+      ],
+      "skills": [
+        {
+          "id": "swiftui-pro",
+          "files": [
+            {
+              "path": "swiftui-pro/SKILL.md",
+              "name": "SKILL.md",
+              "sha256": "fc62139e262bd364cbbcab9b9f97557cd3fd6d2d4f73c4fab039d562fc324643"
+            },
+            {
+              "path": "swiftui-pro/references/accessibility.md",
+              "name": "references/accessibility.md",
+              "sha256": "46f865d3e5cf63f4394e8d55628e06897bf9eec7409d69331931225eac69a198"
+            },
+            {
+              "path": "swiftui-pro/references/api.md",
+              "name": "references/api.md",
+              "sha256": "a12fb9dcc02093b560dd82e2882556d7cd2d6652edc0006eb24ebc14bc669448"
+            },
+            {
+              "path": "swiftui-pro/references/data.md",
+              "name": "references/data.md",
+              "sha256": "291a81fb0fc1befebcafe576d9e35cc8d47bb4d63baef50f6f2292300be797dd"
+            },
+            {
+              "path": "swiftui-pro/references/design.md",
+              "name": "references/design.md",
+              "sha256": "8f2d05504e4d51dc2a0d91d2b0a580457cd98d0145826e4c0bc35dc67f006793"
+            },
+            {
+              "path": "swiftui-pro/references/hygiene.md",
+              "name": "references/hygiene.md",
+              "sha256": "18c945717a842912180c218c10e7e76b496c11a87a77c1be65a504c70850877c"
+            },
+            {
+              "path": "swiftui-pro/references/localization.md",
+              "name": "references/localization.md",
+              "sha256": "54f1d15bd8f726409a72622964005d2732148da614dc022bf7729f68ab246571"
+            },
+            {
+              "path": "swiftui-pro/references/navigation.md",
+              "name": "references/navigation.md",
+              "sha256": "24b95bbaa01970ff0a6625a7a201d81191ab1746dbe317bd7583d1f3f7ce53a3"
+            },
+            {
+              "path": "swiftui-pro/references/performance-plus.md",
+              "name": "references/performance-plus.md",
+              "sha256": "b7c77ac07548f9f8b6440daab607b0fa22796fc498ca644e3fa9890ee7912068"
+            },
+            {
+              "path": "swiftui-pro/references/performance.md",
+              "name": "references/performance.md",
+              "sha256": "82ee00cc74109dd7e6296dc872d410742a8584ad6d0bc4ae902fad0220392e38"
+            },
+            {
+              "path": "swiftui-pro/references/resizability.md",
+              "name": "references/resizability.md",
+              "sha256": "2e1a88a675fe2eaf326fb1a50fafae4123725e6b4278c311c875335651a60226"
+            },
+            {
+              "path": "swiftui-pro/references/swift.md",
+              "name": "references/swift.md",
+              "sha256": "fda431d8d1cc58bddc38a2075d5818b3d41df9b69886e8b1f6e0370ba1f9f773"
+            },
+            {
+              "path": "swiftui-pro/references/views.md",
+              "name": "references/views.md",
+              "sha256": "e9c7ce9ef17e23b713a2565ee9d7f5db11e036adbae1a6b9c14d21d8b3dddce7"
+            },
+            {
+              "path": "LICENSE",
+              "name": "LICENSE",
+              "sha256": "b9b479e6df9f27cbc8e7abe91f771b396f3f0fa114d070c7c0b02c820c6b74dc"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

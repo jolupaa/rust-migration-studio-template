@@ -1,0 +1,69 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  studio:
+    name: Studio (${{ matrix.os }}, Python ${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        python: ["3.10", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Configure Git identity for fixture commits
+        run: |
+          git config --global user.name "CI"
+          git config --global user.email "ci@example.invalid"
+      - name: Studio tests (installer, records, runtime adapter, evaluator, CLI)
+        run: python .migration/scripts/migration.py test --verbose
+      - name: Validate configuration, skills and records
+        run: python .migration/scripts/migration.py validate
+      - name: Offline evaluation suite
+        run: python .migration/scripts/migration.py eval --offline
+      - name: Backend tool report
+        run: python .migration/scripts/migration.py doctor --scope backend
+
+  pilot:
+    name: Loopback pilot (Linux backend, Chromium SSR web, wasm32 core, PostgreSQL)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - name: Build legacy fixture
+        working-directory: evals/fixtures/catalog/legacy
+        run: npm ci && npm run build
+      - name: Build Rust replacement
+        working-directory: evals/fixtures/catalog/replacement
+        run: cargo build --locked
+      - name: Install browser runner
+        working-directory: evals/runner
+        run: npm ci && node node_modules/playwright-core/cli.js install --with-deps chromium-headless-shell
+      - name: Compare legacy and replacement
+        # Docker is preinstalled on ubuntu-latest; the pilot starts and removes its own PostgreSQL container.
+        run: |
+          python evals/runner/pilot.py --container-engine docker --require-platform postgresql --require-platform wasm32-shared-core > pilot-result.json
+          cat pilot-result.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pilot-result
+          path: pilot-result.json
