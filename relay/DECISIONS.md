@@ -23,6 +23,7 @@ question without the owner's answer written here (who, when, exact scope).
 | P-3 | May we remove the redundant `/tmp/ridge-*` worktrees (list in `relay/status.py`) and the probe Orca Run `run_5d5c8788e6ac` from Codex's S1? | R-08 |
 | P-4 | Budget for live model evaluations (`eval --live`), if any? | R-12 |
 | P-5 | Who will conduct the remaining independent offensive assessment and re-test for R-16? Codex can provide defensive review and remediation. | R-16 |
+| P-6 | The `Rust relay - codex` automation fails every run with "The agent is waiting for someone to review new or changed hooks (Hooks need review)" (84 `dispatch_failed` by 2026-11-30 18:50). Only the owner can review/approve the Codex hooks in Orca (open one of the failed runs). Until then Codex only works when started by hand. | relay itself |
 
 ## Agent decisions
 

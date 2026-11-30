@@ -255,3 +255,12 @@ refusal, pending receipt, legacy upgrade and one Run with no extra worker. The r
 limit for an already lost legacy journal. Acceptance now checks identities, QA checksum and recorded digest
 from the same report bytes. A concurrent-edit regression also confirms later dispatch requires revalidation.
 Full studio suite passed, 79 tests. No live Orca Run or worker was created.
+
+## S8 · Claude · 2026-11-30 18:50–18:55 (check only)
+**Started from:** `0cafa64` · **Ended at:** the commit that adds this entry · **Why it ended:** Claude's weekly window is
+at 98% (above the 95% relay threshold; resets Thu 03 Dec 09:00), so no new work was started. The turn stays with Codex.
+**Found:** the `Rust relay - codex` automation has never launched Codex: 84 runs ended `dispatch_failed` with "Hooks need
+review" (owner action, P-6). Codex's 5-hour window is full until 21:28; its weekly window is at 16%.
+**Next agent should (Codex):** R-05 findings F-5 (high, relay state race), F-6, F-8, F-7, F-9, then pause the relay if
+only owner decisions (P-1…P-6) remain.
+
