@@ -2,7 +2,8 @@
 """Relay turn control between Claude and Codex, driven by live usage from Orca.
 
   python3 relay/turn.py status                 # whose turn, both agents' usage, who may work now
-  python3 relay/turn.py claim <agent>          # start of a session: take the turn
+  python3 relay/turn.py claim <agent> [--owner "<reason>"]  # start of a session: take the turn; refused when
+                                             # paused/done, exclusive for the other agent, or the other is mid-turn
   python3 relay/turn.py should-handoff <agent> # exit 0 = hand off now (usage at threshold), 1 = keep working
   python3 relay/turn.py handoff <from> <to> [--exclusive]  # end of a session: give the turn to the other agent;
                                              # --exclusive: the remaining work is only for <to> (e.g. independent
@@ -20,15 +21,16 @@ is unspent and its 5-hour window reopens within two hours (then the relay waits 
 --exclusive (then only the holder can do the work, so nobody else launches). When both are out, whichever resets
 first resumes first.
 """
+import contextlib
 import json
 import os
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
-STATE = ROOT / "relay/STATE.json"
 ORCA = os.environ.get("ORCA_CLI_COMMAND") or "/home/jolupa/.config/orca/linux-orca-cli-shim/orca"
 AGENTS = ("claude", "codex")
 LIMITS = {"session": 90, "weekly": 95}
@@ -42,19 +44,61 @@ def other(agent):
     return AGENTS[1 - AGENTS.index(agent)]
 
 
+def state_path():
+    """RELAY_STATE overrides the state file (tests); default relay/STATE.json."""
+    return Path(os.environ.get("RELAY_STATE") or ROOT / "relay/STATE.json")
+
+
 def load():
-    if STATE.exists():
-        return json.loads(STATE.read_text(encoding="utf-8"))
-    return {"turn": "claude", "status": "working", "note": "", "updated": None, "history": []}
+    path = state_path()
+    if path.exists():
+        return json.loads(path.read_text(encoding="utf-8"))
+    return {"turn": "claude", "status": "waiting", "note": "", "updated": None, "history": []}
 
 
 def save(state, event):
+    """Atomic write through a unique temporary file in the same directory (F-5: no shared temp path)."""
+    path = state_path()
     state["updated"] = time.strftime("%Y-%m-%d %H:%M:%S")
     state.setdefault("history", []).append(f"{state['updated']} {event}")
     state["history"] = state["history"][-30:]
-    tmp = STATE.with_suffix(".tmp")
-    tmp.write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
-    os.replace(tmp, STATE)
+    with tempfile.NamedTemporaryFile("w", dir=path.parent, prefix=".STATE.", suffix=".tmp",
+                                     delete=False, encoding="utf-8") as out:
+        tmp = Path(out.name)
+        out.write(json.dumps(state, indent=2) + "\n")
+        out.flush()
+        os.fsync(out.fileno())
+    try:
+        os.replace(tmp, path)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+@contextlib.contextmanager
+def locked():
+    """F-5: serialize every state transition; the state is re-read inside the lock."""
+    path = state_path().with_name(state_path().name + ".lock")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "a+b") as handle:
+        if os.name == "nt":
+            import msvcrt
+            handle.seek(0)
+            msvcrt.locking(handle.fileno(), msvcrt.LK_LOCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(handle, fcntl.LOCK_EX)
+        yield
+
+
+def claim_refusal(agent, state):
+    """Why a claim must not proceed, or None. Only an explicit owner override bypasses these."""
+    if state["status"] in {"paused", "done"}:
+        return f"the relay is {state['status']} ({state.get('note', '')}); only the owner can restart it"
+    if state["turn"] != agent and state.get("exclusive"):
+        return f"the turn was handed to {state['turn']} exclusively"
+    if state["turn"] != agent and state["status"] == "working":
+        return f"{state['turn']} is mid-turn"
+    return None
 
 
 def orca(*args):
@@ -140,31 +184,47 @@ def main(argv):
         hand = not available(entry)
         print(("HAND OFF NOW " if hand else "KEEP WORKING ") + json.dumps(entry))
         return 0 if hand else 1
-    if command == "claim":
-        state.update(turn=rest[0], status="working", note="", exclusive=False,
-                     session=os.environ.get("ORCA_AGENT_SESSION_ID"))
-        save(state, f"{rest[0]} claimed the turn")
-    elif command == "handoff":
-        source, target = rest[0], rest[1]
-        if state["turn"] != source:
-            print(f"Refused: the turn belongs to {state['turn']}, not {source}.")
-            return 1
-        exclusive = "--exclusive" in rest[2:]
-        state.update(turn=target, status="waiting", exclusive=exclusive,
-                     note=f"handed off by {source}" + (" (exclusive)" if exclusive else ""))
-        save(state, f"{source} handed off to {target}" + (" (exclusive)" if exclusive else ""))
-    elif command == "pause":
-        state.update(status="paused", note=" ".join(rest) or "paused")
-        save(state, f"paused: {state['note']}")
-    elif command == "resume":
-        state.update(status="waiting", note="")
-        save(state, "resumed")
-    elif command == "done":
-        state.update(status="done", note="all relay tasks finished")
-        save(state, "done")
-    else:
+    if command not in {"claim", "handoff", "pause", "resume", "done"}:
         print(__doc__)
         return 2
+    with locked():
+        state = load()  # re-read inside the lock: decisions use the latest state
+        if command == "claim":
+            agent, owner = rest[0], None
+            if "--owner" in rest[1:]:
+                index = rest.index("--owner")
+                owner = " ".join(rest[index + 1:]).strip()
+                if not owner:
+                    print("Refused: --owner needs the owner's reason.")
+                    return 1
+            refusal = claim_refusal(agent, state)
+            if refusal and not owner:
+                print(f"Refused: {refusal}.")
+                return 1
+            state.update(turn=agent, status="working", note="", exclusive=False,
+                         session=os.environ.get("ORCA_AGENT_SESSION_ID"))
+            save(state, f"{agent} claimed the turn" + (f" (owner override: {owner}; was: {refusal})" if owner else ""))
+        elif command == "handoff":
+            source, target = rest[0], rest[1]
+            if state["turn"] != source:
+                print(f"Refused: the turn belongs to {state['turn']}, not {source}.")
+                return 1
+            exclusive = "--exclusive" in rest[2:]
+            state.update(turn=target, status="waiting", exclusive=exclusive,
+                         note=f"handed off by {source}" + (" (exclusive)" if exclusive else ""))
+            save(state, f"{source} handed off to {target}" + (" (exclusive)" if exclusive else ""))
+        elif command == "pause":
+            state.update(status="paused", note=" ".join(rest) or "paused")
+            save(state, f"paused: {state['note']}")
+        elif command == "resume":
+            if state["status"] != "paused":
+                print(f"Refused: resume only restarts a paused relay; it is {state['status']}.")
+                return 1
+            state.update(status="waiting", note="")
+            save(state, "resumed")
+        else:
+            state.update(status="done", note="all relay tasks finished")
+            save(state, "done")
     print(json.dumps({k: state[k] for k in ("turn", "status", "note", "updated")}))
     return 0
 

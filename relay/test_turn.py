@@ -1,4 +1,5 @@
 """Decision table for the relay precheck. Run: python3 -m unittest relay/test_turn.py (from the repo root)."""
+import os
 from pathlib import Path
 import sys
 import tempfile
@@ -58,8 +59,8 @@ class DecideTest(unittest.TestCase):
             self.assertTrue(turn.decide("codex", state, {"claude": OK, "codex": OK})[0])
 
     def test_exclusive_flag_is_set_by_handoff_and_cleared_by_claim(self):
-        with tempfile.TemporaryDirectory() as tmp, patch.object(turn, "STATE", Path(tmp) / "STATE.json"), \
-                patch("builtins.print"):
+        with tempfile.TemporaryDirectory() as tmp, \
+                patch.dict(os.environ, {"RELAY_STATE": str(Path(tmp) / "STATE.json")}), patch("builtins.print"):
             turn.main(["claim", "claude"])
             turn.main(["handoff", "claude", "codex", "--exclusive"])
             self.assertTrue(turn.load()["exclusive"])
@@ -76,3 +77,60 @@ class DecideTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TransitionTest(unittest.TestCase):
+    """F-5: state transitions are serialized and a stale claim cannot undo a pause or an exclusive handoff."""
+
+    def setUp(self):
+        import os
+        import tempfile
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.state = Path(self.tmp.name) / "STATE.json"
+        self.env = patch.dict(os.environ, {"RELAY_STATE": str(self.state)})
+        self.env.start()
+        self.addCleanup(self.env.stop)
+
+    def run_turn(self, *args):
+        return turn.main(list(args))
+
+    def current(self):
+        import json
+        return json.loads(self.state.read_text())
+
+    def test_stale_claim_cannot_undo_pause(self):
+        self.run_turn("claim", "codex")
+        self.run_turn("pause", "owner stop")
+        self.assertEqual(self.run_turn("claim", "claude"), 1)
+        self.assertEqual(self.current()["status"], "paused")
+        self.assertEqual(self.run_turn("claim", "claude", "--owner", "owner asked Claude to continue"), 0)
+        self.assertEqual((self.current()["turn"], self.current()["status"]), ("claude", "working"))
+        self.assertIn("owner override", self.current()["history"][-1])
+
+    def test_exclusive_handoff_and_working_holder_are_respected(self):
+        self.run_turn("claim", "claude")
+        self.run_turn("handoff", "claude", "codex", "--exclusive")
+        self.assertEqual(self.run_turn("claim", "claude"), 1)
+        self.assertEqual(self.run_turn("claim", "codex"), 0)
+        self.assertEqual(self.run_turn("claim", "claude"), 1)  # Codex is mid-turn.
+        self.assertEqual(self.current()["turn"], "codex")
+
+    def test_resume_only_from_pause(self):
+        self.run_turn("claim", "codex")
+        self.assertEqual(self.run_turn("resume"), 1)
+        self.assertEqual(self.current()["status"], "working")
+
+    def test_concurrent_transitions_lose_no_update(self):
+        import os
+        import subprocess
+        import sys as _sys
+        self.run_turn("claim", "codex")
+        script = Path(turn.__file__)
+        procs = [subprocess.Popen([_sys.executable, str(script), "pause", f"writer-{n}"],
+                                  env={**os.environ, "RELAY_STATE": str(self.state)},
+                                  stdout=subprocess.DEVNULL) for n in range(20)]
+        self.assertEqual([p.wait() for p in procs], [0] * 20)
+        events = [e for e in self.current()["history"] if "paused: writer-" in e]
+        self.assertEqual(len(events), 20)
+        self.assertEqual(list(self.state.parent.glob("*.tmp")), [])

@@ -14,6 +14,8 @@ question without the owner's answer written here (who, when, exact scope).
 | O-6 | 2026-11-28 | Add an agent whose only purpose is to break the applications, find vulnerabilities and try to hack them; when it finds a way it tells the director to fix it (owner clarified: the red team reports, it does not fix the code). Put it in the plan to implement (R-14, R-15, R-16). |
 | O-5 | 2026-11-28 | If the work is not completely done, continue it; when usage is running out, delegate to the other agent and tell it the same, so each delegates back when its own usage runs out — every time, until all work is done. |
 
+| O-7 | 2026-11-30 | Claude continues working on extra usage credits (after its weekly window reached 98%). Applies to the owner's live Claude session; the relay automations keep their usage thresholds and never spend credits on their own. Same day: recreate the removed `ridgehead` worktree and continue. |
+
 ## Pending owner questions
 
 | ID | Question | Blocks |
