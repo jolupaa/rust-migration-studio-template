@@ -16,6 +16,8 @@ question without the owner's answer written here (who, when, exact scope).
 
 | O-7 | 2026-11-30 | Claude continues working on extra usage credits (after its weekly window reached 98%). Applies to the owner's live Claude session; the relay automations keep their usage thresholds and never spend credits on their own. Same day: recreate the removed `ridgehead` worktree and continue. |
 
+| O-8 | 2026-11-30 | Stop the Claude/Codex relay. Claude alone continues the work, on usage credits. Both relay automations disabled, relay state paused. Consequences: P-5 is answered (Claude runs R-16); P-6 is moot; Codex's independent re-review of Claude's S9 fixes is not available, which is recorded as a limitation instead of a gate. |
+
 ## Pending owner questions
 
 | ID | Question | Blocks |
@@ -24,8 +26,8 @@ question without the owner's answer written here (who, when, exact scope).
 | P-2 | May we push `jolupaa/rust-migration-studio`, run CI on GitHub and open a PR to `main`? | R-10 |
 | P-3 | May we remove the redundant `/tmp/ridge-*` worktrees (list in `relay/status.py`) and the probe Orca Run `run_5d5c8788e6ac` from Codex's S1? | R-08 |
 | P-4 | Budget for live model evaluations (`eval --live`), if any? | R-12 |
-| P-5 | Who will conduct the remaining independent offensive assessment and re-test for R-16? Codex can provide defensive review and remediation. | R-16 |
-| P-6 | The `Rust relay - codex` automation fails every run with "The agent is waiting for someone to review new or changed hooks (Hooks need review)" (84 `dispatch_failed` by 2026-11-30 18:50). Only the owner can review/approve the Codex hooks in Orca (open one of the failed runs). Until then Codex only works when started by hand. | relay itself |
+| P-5 | Who will conduct the remaining independent offensive assessment and re-test for R-16? Codex can provide defensive review and remediation. | R-16 | **Answered by O-8: Claude.**
+| P-6 | The `Rust relay - codex` automation fails every run with "The agent is waiting for someone to review new or changed hooks (Hooks need review)" (84 `dispatch_failed` by 2026-11-30 18:50). Only the owner can review/approve the Codex hooks in Orca (open one of the failed runs). Until then Codex only works when started by hand. | relay itself | **Moot after O-8: automations disabled.**
 
 ## Agent decisions
 

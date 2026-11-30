@@ -1,5 +1,9 @@
 # Start here — agent relay handoff
 
+> **2026-11-30 — relay stopped (owner decision O-8).** Claude works alone on usage credits. Both Orca automations
+> are disabled and `relay/STATE.json` is paused. The relay sections below are kept for history; do not restart the
+> relay unless the owner asks. The task board, log and decisions remain the source of truth.
+
 You are taking over the build of **Rust Migration Studio** (a reusable multi-agent Rust migration framework for
 Orca) from another agent. This file tells you how the relay works and what to read, in order. Do not start coding
 before step 3.
