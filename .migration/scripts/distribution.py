@@ -81,13 +81,16 @@ def git(root, *args, data=None):
 
 
 def check_root(path):
-    path = Path(path).absolute()
-    if path.resolve() != path or not path.is_dir():
-        raise ValueError(f"Choose an existing, direct path to a Git root: {path}")
-    actual = Path(os.fsdecode(git(path, "rev-parse", "--show-toplevel")).strip())
-    if actual != path:
-        raise ValueError(f"Expected repository root {actual}, received {path}")
-    return path
+    # Work on the real path: system directories can be symlinks (macOS /var, /tmp). Symlinks inside the repository are
+    # still refused by safe_path, and the preview reports this real path before anything is applied.
+    given = Path(path).absolute()
+    if not given.is_dir():
+        raise ValueError(f"Choose an existing path to a Git root: {given}")
+    real = given.resolve()
+    actual = Path(os.fsdecode(git(real, "rev-parse", "--show-toplevel")).strip()).resolve()
+    if actual != real:
+        raise ValueError(f"Expected repository root {actual}, received {given}")
+    return real
 
 
 def managed_destination(name):

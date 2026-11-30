@@ -156,10 +156,12 @@ class CliTest(unittest.TestCase):
         self.assertTrue(relative.startswith(".."))
         code, preview = self.cli("install", relative)
         self.assertEqual(code, 0, preview)
-        self.assertEqual(preview["result"]["host"], str(self.host))
+        self.assertEqual(preview["result"]["host"], str(self.host.resolve()))
         link = Path(self.tmp.name) / "linked app"
         link.symlink_to(self.host, target_is_directory=True)
-        self.assertEqual(self.cli("install", str(link))[0], 1)  # a symlinked host stays refused
+        code, linked = self.cli("install", str(link))
+        self.assertEqual(code, 0, linked)  # a symlinked path resolves to the real repository, which the preview names
+        self.assertEqual(linked["result"]["host"], str(self.host.resolve()))
         result = subprocess.run([sys.executable, str(self.source / ".migration/scripts/migration.py"), "nosuchcommand"],
                                 capture_output=True, text=True)
         self.assertEqual(result.returncode, 2)

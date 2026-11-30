@@ -27,15 +27,11 @@ STUDIO = SCRIPTS.parents[1]
 
 
 def project_root():
-    """The Git root enclosing the working directory, resolved without following a symlinked root."""
+    """The real path of the Git root enclosing the working directory (symlinked parents such as macOS /var resolve)."""
     result = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True)
     if result.returncode:
         raise ValueError("Run this command inside the Git repository where the studio is installed.")
-    root = Path(result.stdout.strip())
-    if root.resolve() != root:
-        raise ValueError("Open the repository through its real path, not a symlink.")
-    return root
-
+    return Path(result.stdout.strip()).resolve()
 
 def evals_dir(root):
     if root != STUDIO:

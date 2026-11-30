@@ -190,7 +190,7 @@ def locked(root, adopt=False):
     safe(root, STATE)  # refuse a symlinked state directory before Git or Orca is consulted
     common = common_dir(root)
     lockfile = safe(common, "rust-migration-studio/director.lock")
-    if git(root,"rev-parse","--show-toplevel") != str(root):
+    if Path(git(root,"rev-parse","--show-toplevel")).resolve() != Path(root).resolve():
         raise ValueError("Run the studio in the root of its installed host.")
     ignored = subprocess.run(["git","-C",str(root),"check-ignore","--quiet",STATE],capture_output=True)
     if ignored.returncode:
@@ -239,7 +239,7 @@ def save(root,state):
 
 def workspace(root):
     worktree = orca(root,"worktree","current")["worktree"]
-    if Path(worktree["path"]).resolve() != root or worktree.get("hostId","local") != "local":
+    if Path(worktree["path"]).resolve() != Path(root).resolve() or worktree.get("hostId","local") != "local":
         raise ValueError("Select the installed project's local Orca workspace.")
     return worktree
 
