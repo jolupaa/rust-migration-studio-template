@@ -29,6 +29,10 @@ First pre-release of the studio.
 
 - Live Orca smoke test: a real director bound a Run, registered the task graph and dispatched a QA worker that
   delivered within its scope. `resume` now lists worker reports left unread when Orca does not wake a chat director.
+- Discovery resolves Express mounts (`app.use('/prefix', router)`, ES imports, CommonJS and inline `require`, nested
+  routers) to real URLs, lists ordinary files as supporting code (`inventory/supporting.json`), and keeps as unknowns
+  only behavior outside routes and screens (realtime, background work, server actions, navigation, process hooks),
+  unmounted routers and non-literal paths.
 - Real paths are resolved consistently, so hosts under symlinked directories (macOS `/var`, `/tmp`) work.
 
 ### Security

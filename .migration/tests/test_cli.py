@@ -110,7 +110,11 @@ class CliTest(unittest.TestCase):
         labels = {f["label"] for f in json.loads((app / "migration-project/inventory/features.json").read_text())["features"]}
         self.assertIn("GET /api/items", labels)
         self.assertTrue(any("pages/index.js" in label for label in labels))
-        self.assertGreaterEqual(found["result"]["unknowns"], 1, "dynamic code must be flagged, not assumed absent")
+        # The products router is mounted with app.use('/api/products', require(...)): its real URLs are inventoried.
+        self.assertLessEqual({"GET /api/products", "POST /api/products", "POST /api/products/batch"}, labels)
+        supporting = {s["path"] for s in json.loads((app / "migration-project/inventory/supporting.json").read_text())["supporting"]}
+        self.assertIn("domain.cjs", supporting)
+        self.assertEqual(found["result"]["supporting"], len(supporting))
         self.assertEqual(run("baseline")[0], 0)
         code, planned = run("plan")
         self.assertEqual(code, 0, planned)

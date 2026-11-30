@@ -9,9 +9,9 @@ import subprocess
 import sys
 import unicodedata
 
+import record_routes
 from record_io import V, atomic, commit, doc, git, head, object_list, read, require, save
 
-ROUTE = re.compile(r"""\b(?:app|router|[A-Za-z_$][\w$]*Router)\s*\.\s*(get|put|post|patch|delete|head|options|all)\s*\(\s*["'](/[A-Za-z0-9_./:*{}?-]*)["']""")
 # Studio-owned directories are skipped silently. Generated, vendored and CI directories are not parsed, but each one
 # is recorded as a named unknown (RT-S6): code must never vanish from the inventory without a trace.
 STUDIO_DIRS = {".migration", "migration-project", ".claude", ".agents", ".codex"}
@@ -34,7 +34,7 @@ def feature(path, label, platforms, line=1, signals=None):
 def inventory(root, sha):
     tree = git(root, "ls-tree", "-r", "-l", "-z", commit(root, sha))
     features, deps, routes, screens, integration, unknown, db, locks = [], [], [], [], [], [], [], {}
-    excluded = {}
+    excluded, sources, featured, supporting = {}, {}, set(), []
     for line in tree.split(b"\0"):
         if not line:
             continue
@@ -86,12 +86,8 @@ def inventory(root, sha):
                 unknown.append({"path": name, "reason": "Malformed dependency manifest"})
             continue
         source = data.decode(errors="replace")
+        sources[name] = source
         found = []
-        for match in ROUTE.finditer(source):
-            verb, route = match.groups()
-            f = feature(name, f"{verb.upper()} {route}", ["backend"], source.count("\n", 0, match.start()) + 1)
-            routes.append(dict(f, method=verb.upper(), local_path=route))
-            found.append(f)
         if ("pages" in p.parts and p.stem not in {"_app", "_document"} or
                 "app" in p.parts and p.stem in {"page", "route"}):
             parts = p.parts
@@ -108,8 +104,23 @@ def inventory(root, sha):
             screens.append(f)
             found.append(f)
         features.extend(found)
-        if not found or re.search(r"\b(?:app|router)\s*\.\s*use\s*\(", source):
-            unknown.append({"path": name, "reason": "Inspect dynamic behavior, routing, middleware and mounted prefixes"})
+        if found:
+            featured.add(name)
+    # Express routes are resolved across files, so a router mounted with app.use('/prefix', ...) gets its real URL.
+    express_routes, express_unknown, routing = record_routes.express(sources)
+    for r in express_routes:
+        f = feature(r["file"], f"{r['method']} {r['path']}", ["backend"], r["line"])
+        routes.append(dict(f, method=r["method"], local_path=r["local_path"]))
+        features.append(f)
+    unknown.extend(express_unknown)
+    flagged = {u["path"] for u in express_unknown}
+    for name, source in sorted(sources.items()):
+        signals = record_routes.behavior_signals(source)
+        if signals:
+            unknown.append({"path": name, "reason": f"Behavior outside routes and screens ({', '.join(signals)}): "
+                                                    "inventory it"})
+        elif name not in featured and name not in routing and name not in flagged:
+            supporting.append({"path": name})
     for prefix, count in sorted(excluded.items()):
         kind = ("CI and deployment definitions: inventory the deployment topology" if prefix.endswith(".github/")
                 else "Excluded as generated or vendored code: confirm nothing in scope lives here")
@@ -117,6 +128,7 @@ def inventory(root, sha):
     by_id = {f["feature_id"]: f for f in features}
     return {"schema_version": V, "source_commit": sha, "features": list(by_id.values()), "routes": routes,
             "screens": screens, "dependencies": deps, "integrations": integration, "unknowns": unknown,
+            "supporting": supporting,
             "database_paths": db, "lock_blobs": locks}
 
 
@@ -151,16 +163,17 @@ def discover(args, root):
             if (f["feature_id"], name) not in present:
                 rows.append(pair_for(f, name, sha))
     save(root, "parity-matrix.json", matrix)
-    for key in ("routes", "screens", "dependencies", "integrations"):
-        current = read(root, f"inventory/{key}.json")
-        if not current.get("source_commit"):
+    for key in ("routes", "screens", "dependencies", "integrations", "supporting"):
+        existing = doc(root, f"inventory/{key}.json")
+        if not existing.exists() or not read(root, f"inventory/{key}.json").get("source_commit"):
             save(root, f"inventory/{key}.json", {"schema_version": V, "source_commit": sha, key: data[key]})
     db = doc(root, "inventory/database.md")
     if db.read_text() == "# Database inventory\n":
         atomic(db, ("# Database inventory\n\n" + "\n".join(f"- `{x}`" for x in data["database_paths"]) +
                     "\n\nReview schema, transactions, existing migrations, backups and restore evidence.\n").encode())
     save(root, "inventory/features.json", index)
-    return {"source_commit": sha, "features": len(index["features"]), "pairs": len(rows), "unknowns": len(index["unknowns"])}
+    return {"source_commit": sha, "features": len(index["features"]), "pairs": len(rows), "unknowns": len(index["unknowns"]),
+            "supporting": len(data["supporting"])}
 
 
 def baseline(args, root):
