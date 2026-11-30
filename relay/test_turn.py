@@ -134,3 +134,16 @@ class TransitionTest(unittest.TestCase):
         events = [e for e in self.current()["history"] if "paused: writer-" in e]
         self.assertEqual(len(events), 20)
         self.assertEqual(list(self.state.parent.glob("*.tmp")), [])
+
+
+class StatusWorktreeTest(unittest.TestCase):
+    """F-7: only the three worker worktrees consolidated in 3a50b29 are labelled as consolidated."""
+
+    def test_classifies_tmp_worktrees(self):
+        import status
+        porcelain = ("worktree /home/x/main\nHEAD aaa\nbranch refs/heads/main\n\n"
+                     "worktree /tmp/ridge-records\nHEAD bbb\ndetached\n\n"
+                     "worktree /tmp/ridge-db-pilot\nHEAD ccc\ndetached\nprunable gitdir file points to non-existent location\n\n")
+        consolidated, other = status.classify_tmp_worktrees(porcelain)
+        self.assertEqual(consolidated, ["/tmp/ridge-records"])
+        self.assertEqual(other, ["/tmp/ridge-db-pilot (prunable: directory missing)"])

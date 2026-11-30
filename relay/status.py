@@ -32,15 +32,36 @@ def section(title):
     print(f"\n## {title}")
 
 
+CONSOLIDATED = {"/tmp/ridge-orca-runtime", "/tmp/ridge-records", "/tmp/ridge-evals-2811"}
+
+
+def classify_tmp_worktrees(porcelain):
+    """F-7: split /tmp worktrees into the three consolidated worker trees and everything else."""
+    consolidated, other = [], []
+    for block in porcelain.strip().split("\n\n"):
+        lines = block.splitlines()
+        if not lines or not lines[0].startswith("worktree /tmp/"):
+            continue
+        path = lines[0].split(" ", 1)[1]
+        if path in CONSOLIDATED:
+            consolidated.append(path)
+        else:
+            missing = any(line.startswith("prunable") for line in lines)
+            other.append(path + (" (prunable: directory missing)" if missing else ""))
+    return consolidated, other
+
+
 def git_state():
     section("Git")
     print(sh("git", "branch", "--show-current")[1], "@", sh("git", "rev-parse", "--short", "HEAD")[1])
     dirty = sh("git", "status", "--short")[1]
     print("Uncommitted changes:\n" + dirty if dirty else "Working tree clean.")
     print("Recent commits:\n" + sh("git", "log", "--oneline", "-8")[1])
-    stale = [line for line in sh("git", "worktree", "list")[1].splitlines() if line.startswith("/tmp/")]
-    if stale:
-        print("Redundant /tmp worktrees (already consolidated, see relay/TASKS.md R-08):\n" + "\n".join(stale))
+    consolidated, other = classify_tmp_worktrees(sh("git", "worktree", "list", "--porcelain")[1])
+    if consolidated:
+        print("Worker worktrees consolidated in 3a50b29 (removal needs owner P-3, R-08):\n" + "\n".join(consolidated))
+    if other:
+        print("Other /tmp worktrees (not reviewed; check before removing, P-3):\n" + "\n".join(other))
 
 
 def tests():

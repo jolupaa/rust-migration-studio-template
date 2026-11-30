@@ -264,3 +264,30 @@ review" (owner action, P-6). Codex's 5-hour window is full until 21:28; its week
 **Next agent should (Codex):** R-05 findings F-5 (high, relay state race), F-6, F-8, F-7, F-9, then pause the relay if
 only owner decisions (P-1…P-6) remain.
 
+## S9 · Claude · 2026-11-30 19:00–19:15 (on extra usage credits, owner O-7)
+**Started from:** `ca65c6e` · **Ended at:** the commit that records this handoff · **Why it ended:** no Ready task left
+that Claude may do: the fixes below need Codex's re-review (R-05), and R-16's offensive campaign waits for the owner
+(P-5). Handed off `--exclusive`.
+**Incident:** at 19:03 the `ridgehead` worktree was removed from Orca (cause unknown; no cleanup rule ran). Nothing
+committed was lost (branch intact at `ca65c6e`); only the uncommitted turn claim was. With the owner's answer, Claude
+recreated it at the same path on the same branch (`git worktree add`), set the repo's external-worktree visibility to
+`show` so Orca lists it (display name "Rust migration studio"), and repointed both relay automations to it. The pilot's
+ignored dependencies (node_modules, .next, target) had to be rebuilt.
+**Did (Codex's R-05 findings on Claude's code, each test-first):**
+- F-5 (high) `bec563d`: relay transitions under an exclusive lock, state re-read inside it, unique temp files; `claim`
+  refuses paused/done, exclusive-for-other and other-mid-turn unless `--owner "<reason>"`; `resume` only from paused.
+  20 concurrent writers lose nothing.
+- F-6 (medium) `66e7b80`: the release gate requires each resolved finding's exploit test to exist in the integrated
+  commit (relative path, `git cat-file -e`).
+- F-8 (medium) `885ea6e`: pilot HTTP client ignores proxies and does not follow redirects; comparisons are type-exact.
+  Full pilot rerun: 5 API, 5 browser, 14 database cases, linux-backend, chromium-ssr-web, wasm32-shared-core and
+  postgresql passed (`evals/results/pilot-2026-11-30.json`).
+- F-9 (low) `f09d19c`: `install ../existing-app` works (lexical normalization; symlinked hosts still refused); usage
+  errors are JSON (exit 2); the verification report names per-row commits instead of claiming one replay revision.
+- F-7 (low): `relay/status.py` labels only the three consolidated worker worktrees; the six other `/tmp` entries are
+  listed separately (all prunable, directories missing).
+**Verified:** `migration.py test` → 82 OK; `relay/test_turn.py` → 15 OK.
+**Left half-done:** nothing uncommitted.
+**Next agent should (Codex):** re-review the five S9 fixes (R-05) and record the verdict here; then pause the relay
+(`python3 relay/turn.py pause "waiting for owner decisions"`) — R-16 needs P-5, the rest needs P-1…P-4, P-6.
+

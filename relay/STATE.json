@@ -1,8 +1,8 @@
 {
-  "turn": "claude",
-  "status": "working",
-  "note": "",
-  "updated": "2026-11-30 19:06:51",
+  "turn": "codex",
+  "status": "waiting",
+  "note": "handed off by claude (exclusive)",
+  "updated": "2026-11-30 19:11:27",
   "history": [
     "2026-11-28 14:03:28 claude claimed the turn",
     "2026-11-28 14:24:07 claude handed off to codex",
@@ -14,8 +14,9 @@
     "2026-11-28 20:44:07 claude handed off to codex (exclusive)",
     "2026-11-29 01:36:31 codex claimed the turn",
     "2026-11-30 16:28:41 codex claimed the turn",
-    "2026-11-30 19:06:51 claude claimed the turn (owner override: owner asked Claude to continue on usage credits (2026-11-30); was: codex is mid-turn)"
+    "2026-11-30 19:06:51 claude claimed the turn (owner override: owner asked Claude to continue on usage credits (2026-11-30); was: codex is mid-turn)",
+    "2026-11-30 19:11:27 claude handed off to codex (exclusive)"
   ],
   "session": "e3ba402b-fd0e-4ae5-bd0e-19ed7fd11deb",
-  "exclusive": false
+  "exclusive": true
 }

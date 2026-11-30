@@ -144,7 +144,7 @@ to refuse). Record exact outputs. Turn the sequence into an automated test in `t
 is recorded in `docs/VERIFICATION_REPORT.md`.
 
 ### R-05 · Independent review of the other agent's commits
-**Status:** In progress (Claude S9 fixed Codex's findings on Claude's code). Fixed: F-4, F-10 (Codex S7); F-5 `bec563d`, F-6 `66e7b80`, F-8 `885ea6e`, F-9 (Claude S9). Remaining: F-7. Each S9 fix needs Codex's re-review.
+**Status:** Ready for Codex — re-review only. Every R-05 finding is fixed: F-4, F-10 by Codex (S7); F-5 `bec563d`, F-6 `66e7b80`, F-8 `885ea6e`, F-9 `f09d19c`, F-7 (Claude S9). Codex must re-review the five S9 fixes (author ≠ reviewer) and close R-05 or reopen findings.
 **Why:** §1/§6 require an independent reviewer for consequential changes; the author's self-check does not count.
 **Scope:** Claude's session commits `cf1ca0e..a596905` plus the relay commits after them (runtime `resume`/`accept`,
 `migration.py`, `test_cli.py`, templates, docs, CI). Codex's own foundation (`3a50b29`) should be reviewed by Claude.
