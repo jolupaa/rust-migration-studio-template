@@ -7,6 +7,7 @@ import re
 import shutil
 import subprocess
 import sys
+import unicodedata
 
 from record_io import V, atomic, commit, doc, git, head, object_list, read, require, save
 
@@ -18,6 +19,8 @@ EXCLUDED_DIRS = {".github", "node_modules", "target", ".next", "dist", "build", 
 LOCKS = {"package-lock.json", "pnpm-lock.yaml", "yarn.lock", "Cargo.lock", "Podfile.lock", "gradle.lockfile"}
 STACK = {"express", "expo", "react-native", "next", "socket.io", "socket.io-client", "ws", "pg", "prisma",
          "typeorm", "sequelize", "bullmq", "firebase", "aws-sdk"}
+# RT-S8: control (Cc), format (Cf: bidi overrides, zero-width) and line/paragraph separators (Zl, Zp).
+HIDDEN_CATEGORIES = {"Cc", "Cf", "Zl", "Zp"}
 JS = {".js", ".jsx", ".cjs", ".mjs", ".ts", ".tsx"}
 
 
@@ -38,10 +41,10 @@ def inventory(root, sha):
         meta, raw = line.split(b"\t", 1)
         mode, typ, oid, size = meta.split()
         name = raw.decode(errors="backslashreplace")
-        if any(ord(c) < 32 or ord(c) == 127 for c in name):
+        if any(unicodedata.category(c) in HIDDEN_CATEGORIES for c in name):
             # RT-S8: control characters in a path must not reach labels, contracts or worker prompts, and one odd
             # file name must not block the whole pipeline. Record it with the characters replaced; never parse it.
-            shown = "".join("?" if ord(c) < 32 or ord(c) == 127 else c for c in name)
+            shown = "".join("?" if unicodedata.category(c) in HIDDEN_CATEGORIES else c for c in name)
             unknown.append({"path": shown, "reason": "Path contains control characters; inspect and rename manually"})
             continue
         p = PurePosixPath(name)

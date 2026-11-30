@@ -321,4 +321,12 @@ it wrote itself is recorded as a limitation).
   e.g. decisions introduced by a commit signed with the owner's passphrase- or hardware-protected key, checked with
   `git verify-commit` against an allowed-signers list. Not implemented: it changes the owner's workflow (P-7).
   Documented in docs/SECURITY.md and the approvals protocol.
+- RT-S8 extension — invisible Unicode in file names (bidi override U+202E, zero-width, line separators: "Trojan
+  Source") passed into labels and `source_path`, so a path could read differently to a reviewer. Exploit test
+  `test_exploit_rt_s8_invisible_unicode_in_file_names_is_quarantined` failed. The RT-S8 quarantine now covers Unicode
+  categories Cc, Cf, Zl and Zp.
+- RT-S10 (medium) — records accepted duplicate JSON keys: `{"decision": "rejected", …, "decision": "approved"}` reads
+  as approved to Python and as rejected to a human. Exploit test `test_exploit_rt_s10_duplicate_json_keys_are_refused`
+  failed. Fix: `record_io.strict_loads` refuses duplicate keys; used by every record read and by the runtime's
+  journal/config reads and acceptance reports. 87 tests pass.
 

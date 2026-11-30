@@ -105,6 +105,29 @@ class RecordsTest(unittest.TestCase):
         unknowns = self.read("inventory/features.json")["unknowns"]
         self.assertTrue(any("control characters" in u["reason"] for u in unknowns))
 
+    def test_exploit_rt_s10_duplicate_json_keys_are_refused(self):
+        """RT-S10: {"decision": "rejected", ..., "decision": "approved"} reads as approved to Python but as rejected to a
+        human reviewing the file. Records with duplicate keys must be refused."""
+        import record_io
+        (self.project / "decisions").mkdir(exist_ok=True)
+        (self.project / "decisions/release.json").write_text(
+            '{"schema_version": 1, "decision": "rejected", "owner": "Owner", "decision": "approved"}')
+        with self.assertRaisesRegex(ValueError, "[Dd]uplicate"):
+            record_io.read(self.root, "decisions/release.json")
+
+    def test_exploit_rt_s8_invisible_unicode_in_file_names_is_quarantined(self):
+        """RT-S8 extension: bidi overrides and zero-width characters (Trojan Source) make a path read differently."""
+        evil = "pages/admin‮txt.js"
+        path = self.root / evil
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("export default function Page() { return null }\n")
+        self.git("add", ".")
+        self.git("commit", "-qm", "legacy with a bidi override in a file name")
+        self.cli("discover")
+        text = (self.project / "inventory/features.json").read_text(encoding="utf-8")
+        self.assertNotIn("‮", json.loads(text).__repr__())
+        self.assertNotIn("\\u202e", text)
+
     def test_refuses_missing_baseline_and_empty_release(self):
         self.assertEqual(self.cli("status")["required"], 0)
         with self.assertRaises(ValueError):

@@ -62,11 +62,24 @@ def atomic(path, content):
         tmp.unlink(missing_ok=True)
 
 
+def _no_duplicates(pairs):
+    result = {}
+    for key, value in pairs:
+        require(key not in result, f"Duplicate JSON key {key!r}")
+        result[key] = value
+    return result
+
+
+def strict_loads(data):
+    """RT-S10: refuse duplicate keys, which Python resolves to the last value while a human reads the first."""
+    return json.loads(data, object_pairs_hook=_no_duplicates)
+
+
 def read(root, name):
     path = doc(root, name)
     require(path.is_file(), f"Missing record {name}")
     try:
-        result = json.loads(path.read_bytes())
+        result = strict_loads(path.read_bytes())
     except (UnicodeError, ValueError) as err:
         raise ValueError(f"Invalid JSON in {name}: {err}") from err
     require(isinstance(result, dict) and type(result.get("schema_version")) is int and

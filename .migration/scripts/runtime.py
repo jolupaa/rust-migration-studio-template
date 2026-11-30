@@ -39,7 +39,8 @@ def safe(root, relative):
 
 
 def read(root, relative):
-    return json.loads(safe(root,relative).read_text(encoding="utf-8"))
+    from record_io import strict_loads
+    return strict_loads(safe(root,relative).read_text(encoding="utf-8"))
 
 
 def encoded(value):
@@ -605,7 +606,8 @@ def accept(root,key,path):
         # RT-S1: identities in the report are self-declared; bind them to Orca's actual dispatches for this task.
         dispatches = {w.get("dispatchId") for w in workers if w.get("taskId") == known[key]["id"]} - {None}
         report_bytes = safe(root,path).read_bytes()
-        report = json.loads(report_bytes)
+        from record_io import strict_loads
+        report = strict_loads(report_bytes)
         if report.get("implementer") not in dispatches:
             raise ValueError(f"Report implementer is not a dispatch Orca recorded for {key}.")
         if report.get("reviewer") in dispatches:
