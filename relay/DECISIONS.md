@@ -28,6 +28,7 @@ question without the owner's answer written here (who, when, exact scope).
 | P-4 | Budget for live model evaluations (`eval --live`), if any? | R-12 |
 | P-5 | Who will conduct the remaining independent offensive assessment and re-test for R-16? Codex can provide defensive review and remediation. | R-16 | **Answered by O-8: Claude.**
 | P-6 | The `Rust relay - codex` automation fails every run with "The agent is waiting for someone to review new or changed hooks (Hooks need review)" (84 `dispatch_failed` by 2026-11-30 18:50). Only the owner can review/approve the Codex hooks in Orca (open one of the failed runs). Until then Codex only works when started by hand. | relay itself | **Moot after O-8: automations disabled.**
+| P-7 | RT-S9: owner approvals are plain files any agent can write. Require each owner decision to be introduced by a commit signed with your key (GPG or SSH, protected by a passphrase or hardware key) and verified by the release gate? Needs a signing key on your side. | R-16 (RT-S9), release gate |
 
 ## Agent decisions
 

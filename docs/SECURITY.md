@@ -15,6 +15,14 @@
 - Reviews must come from a session other than the implementer. Sensitive auth and data changes need a separate
   security review.
 
+## Limit: owner approvals on a shared machine
+
+Agents run as you, on your machine. An owner decision in `migration-project/decisions/` is a file, and an Orca
+decision gate can be resolved from the CLI, so neither proves that you, rather than an agent, approved. The protocols
+forbid agents to write approvals, but nothing technical prevents it today. The planned mitigation (owner question
+P-7) is to require each decision to arrive in a commit signed with a key only you can use (passphrase or hardware
+key), verified by the release gate.
+
 ## Red team
 
 The `redteam` role exists only to break the application. It attacks isolated instances with synthetic data under

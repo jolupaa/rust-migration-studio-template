@@ -314,4 +314,11 @@ it wrote itself is recorded as a limitation).
   pipeline fail ("Invalid relative path"): one hostile or odd file name blocked the migration. Exploit test
   `test_exploit_rt_s8_file_names_cannot_inject_lines_into_contracts` failed. Fix: such paths become an unknown with the
   control characters replaced by `?`, are never parsed, and never reach labels, contracts or worker prompts.
+- RT-S9 (high, design limit, open) — owner approvals are forgeable by any agent: the release gate accepts
+  `migration-project/decisions/*.json` with `"decision": "approved"` and an `owner` string, a file any agent can write,
+  and Orca decision gates (`orchestration gate-resolve`) are also resolvable from the CLI. Agents run as the owner on
+  the same machine, so nothing local distinguishes the owner from an agent. Only a proof agents cannot produce works,
+  e.g. decisions introduced by a commit signed with the owner's passphrase- or hardware-protected key, checked with
+  `git verify-commit` against an allowed-signers list. Not implemented: it changes the owner's workflow (P-7).
+  Documented in docs/SECURITY.md and the approvals protocol.
 
