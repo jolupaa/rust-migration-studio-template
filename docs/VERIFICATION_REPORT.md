@@ -9,7 +9,7 @@ that commit; rerun the test suite at the latest commit for the current state.
 
 | Check | Command | Result |
 | --- | --- | --- |
-| Studio test suite (installer, catalog, records, runtime adapter, evaluator, templates, end-to-end CLI) | `python3 .migration/scripts/migration.py test` | 87/87 pass on Python 3.14 and 3.10 at `6e89448` (2026-11-30) |
+| Studio test suite (installer, catalog, records, runtime adapter, evaluator, templates, end-to-end CLI) | `python3 .migration/scripts/migration.py test` | 88/88 pass on Python 3.14 and 3.10 (2026-11-30, after RT-S9) |
 | Clean-checkout install, host setup/status/test, refused re-install, update | `test_cli.CliTest` (part of the suite) | pass |
 | Records pipeline on the catalog legacy app: install → setup → discover → baseline → plan → status → release-gate | `test_cli.CliTest.test_records_pipeline_on_the_catalog_fixture` | pass: 2 features (`GET /api/items`, `pages/index.js`), 2 unknowns flagged for analyst review, 4 contracts proposed, progress 0/2, release gate refuses |
 | Configuration, skills, records | `migration.py validate` | pass |
@@ -41,7 +41,7 @@ code it attacked, so those parts lack an independent attacker (owner decision O-
 | RT-S6 | Medium | Code under nested `build/`, `vendor/`, `dist/`, `.github/` vanished from discovery | Fixed (`81ca6b5`) |
 | RT-S7 | High | Parity reviews trusted self-declared reviewers | Fixed (`fe37cc9`): bound to the Orca-verified acceptance |
 | RT-S8 | Medium | Control and invisible Unicode characters in file names reached records and blocked discovery | Fixed (`af4be81`, `6e89448`) |
-| RT-S9 | High | Owner approvals are files any agent can write; Orca gates are CLI-resolvable | **Open, design limit** — signed decisions proposed (P-7) |
+| RT-S9 | High | Owner approvals were files any agent could write; Orca gates are CLI-resolvable | Fixed: decisions need a commit signed by a key in `owner/allowed_signers`, itself changed only by trusted keys (trust on first use; see SECURITY.md) |
 | RT-S10 | Medium | Duplicate JSON keys let a record read differently to humans and to the gate | Fixed (`6e89448`) |
 
 Surfaces attacked with no finding: installer paths, symlinks and journal replay; pinned pack downloads (no redirects,

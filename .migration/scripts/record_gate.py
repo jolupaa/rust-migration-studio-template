@@ -10,7 +10,7 @@ import subprocess
 import tempfile
 
 from record_schema import check
-from record_io import (V, commit, digest, doc, git, head, identifier, integrated_commit,
+from record_io import (PROJECT, V, commit, digest, doc, git, head, identifier, integrated_commit,
                        object_list, packed, read, relative, require, save, strings)
 
 STATUSES = {"not_started", "specified", "baseline_verified", "implemented", "blocked", "failed", "verified", "not_applicable"}
@@ -100,8 +100,62 @@ def capture(args, root):
     return {"receipt": name, "sha256": digest(doc(root, name)), "exit_code": code, "tested_commit": sha}
 
 
+OWNER_SIGNERS = "migration-project/owner/allowed_signers"
+
+
+def _git_env():
+    return {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+
+
+def _file_at(root, commit, path):
+    p = subprocess.run(["git", "-C", str(root), "show", f"{commit}:{path}"], capture_output=True, env=_git_env())
+    return p.stdout if p.returncode == 0 else None
+
+
+def _signed_by(root, commit, signers):
+    """True if `commit` carries a valid SSH signature from a key listed in `signers` (allowed-signers format)."""
+    with tempfile.NamedTemporaryFile() as allowed:
+        allowed.write(signers)
+        allowed.flush()
+        p = subprocess.run(["git", "-C", str(root), "-c", f"gpg.ssh.allowedSignersFile={allowed.name}",
+                            "verify-commit", commit], capture_output=True, env=_git_env(), timeout=60)
+    return p.returncode == 0
+
+
+def trusted_signers(root):
+    """P-7 / RT-S9: the owner's signing keys. The list is trusted on its first commit, which must be signed by a key it
+    contains; every later change must be signed by a key the previous version already trusted."""
+    history = git(root, "log", "--format=%H", "--reverse", "--full-history", "--", OWNER_SIGNERS).decode().split()
+    require(history, f"No owner signing keys: commit {OWNER_SIGNERS} signed with your own SSH key "
+                     "(see docs/SECURITY.md, 'Owner approvals')")
+    previous = None
+    for commit in history:
+        current = _file_at(root, commit, OWNER_SIGNERS)
+        require(current, f"{OWNER_SIGNERS} was removed in {commit[:12]}")
+        trusted = current if previous is None else previous
+        require(_signed_by(root, commit, trusted),
+                f"The change to {OWNER_SIGNERS} in {commit[:12]} is not signed by an already trusted owner key")
+        previous = current
+    return previous
+
+
+def owner_signed(root, ref):
+    """An owner decision counts only when committed, unchanged, in a commit signed by a trusted owner key."""
+    path = f"{PROJECT}/{ref}"
+    require(not git(root, "status", "--porcelain", "--", path).strip(),
+            f"Owner decision {ref} has uncommitted changes; the owner must commit it signed")
+    last = git(root, "log", "-1", "--format=%H", "--", path).decode().strip()
+    require(last, f"Owner decision {ref} is not committed; the owner must commit it signed")
+    trusted_signers(root)
+    signers = _file_at(root, last, OWNER_SIGNERS)
+    require(signers and _signed_by(root, last, signers),
+            f"Owner decision {ref} must be committed in a commit signed with a key in {OWNER_SIGNERS}")
+
+
 def decision(root, ref, kind, row=None, integrated=None):
     require(isinstance(ref, str) and ref.startswith("decisions/"), "A recorded owner decision is required")
+    relative(ref)
+    owner_signed(root, ref)
     d = read(root, ref)
     require(d.get("decision") == "approved" and d.get("kind") == kind and
             all(isinstance(d.get(k), str) and d[k].strip() for k in ("owner", "rationale", "residual_risk")),

@@ -18,6 +18,8 @@ question without the owner's answer written here (who, when, exact scope).
 
 | O-8 | 2026-11-30 | Stop the Claude/Codex relay. Claude alone continues the work, on usage credits. Both relay automations disabled, relay state paused. Consequences: P-5 is answered (Claude runs R-16); P-6 is moot; Codex's independent re-review of Claude's S9 fixes is not available, which is recorded as a limitation instead of a gate. |
 
+| O-9 | 2026-11-30 | "Do whatever is best; I just want the migration studio on GitHub working the best possible." Claude decided: P-7 yes (signed owner decisions, fail closed); P-2 yes (private GitHub repository, CI, relay notes removed from the published tree); P-3 yes for worktree entries whose directories are already gone; P-1 and P-4 deferred (they spend model usage and do not affect the repository working on GitHub). |
+
 ## Pending owner questions
 
 | ID | Question | Blocks |
@@ -28,7 +30,7 @@ question without the owner's answer written here (who, when, exact scope).
 | P-4 | Budget for live model evaluations (`eval --live`), if any? | R-12 |
 | P-5 | Who will conduct the remaining independent offensive assessment and re-test for R-16? Codex can provide defensive review and remediation. | R-16 | **Answered by O-8: Claude.**
 | P-6 | The `Rust relay - codex` automation fails every run with "The agent is waiting for someone to review new or changed hooks (Hooks need review)" (84 `dispatch_failed` by 2026-11-30 18:50). Only the owner can review/approve the Codex hooks in Orca (open one of the failed runs). Until then Codex only works when started by hand. | relay itself | **Moot after O-8: automations disabled.**
-| P-7 | RT-S9: owner approvals are plain files any agent can write. Require each owner decision to be introduced by a commit signed with your key (GPG or SSH, protected by a passphrase or hardware key) and verified by the release gate? Needs a signing key on your side. | R-16 (RT-S9), release gate |
+| P-7 | RT-S9: owner approvals are plain files any agent can write. Require each owner decision to be introduced by a commit signed with your key (GPG or SSH, protected by a passphrase or hardware key) and verified by the release gate? Needs a signing key on your side. | R-16 (RT-S9), release gate | **Answered by O-9: implemented.**
 
 ## Agent decisions
 

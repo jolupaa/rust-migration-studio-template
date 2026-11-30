@@ -125,7 +125,7 @@ P-4 budget): run the red-team agent against the fixture and score recall and fal
 **Done when:** the offline case passes in `eval --offline`; the live run is recorded or left pending P-4.
 
 ### R-16 · Red-team the studio itself
-**Status:** Done except RT-S9 (open, owner P-7). Campaign report: docs/VERIFICATION_REPORT.md \"Red-team campaign on the studio\". Limitation: Claude attacked code it partly wrote (O-8).
+**Status:** Done — RT-S1…RT-S10 all fixed (RT-S9 by signed owner decisions, O-9). Campaign report in docs/VERIFICATION_REPORT.md. Limitation: Claude attacked code it partly wrote (O-8).
 **Why:** the installer, records and Orca adapter handle untrusted repositories; they are an attack surface too.
 **Steps:** follow `.migration/workflows/red-team.md` against this template: path traversal and symlink tricks in the
 installer, malicious `migration-project/` records, forged evidence receipts and acceptance reports, prompt-injection

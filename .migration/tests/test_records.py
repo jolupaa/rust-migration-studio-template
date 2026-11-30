@@ -36,6 +36,27 @@ class RecordsTest(unittest.TestCase):
     def git(self, *args):
         return subprocess.check_output(["git", *args], cwd=self.root, text=True).strip()
 
+    def keypair(self, name):
+        """An SSH signing key outside the repository (P-7, RT-S9)."""
+        if not hasattr(self, "keys"):
+            self.keys = tempfile.TemporaryDirectory()
+            self.addCleanup(self.keys.cleanup)
+        key = Path(self.keys.name) / name
+        subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", name, "-f", str(key)], check=True)
+        return key, key.with_name(name + ".pub").read_text().split()[:2]
+
+    def commit_signed(self, key, *paths, message="owner decision"):
+        self.git("add", "-f", *paths)
+        subprocess.run(["git", "-c", "gpg.format=ssh", "-c", f"user.signingkey={key}", "commit", "-S", "-qm", message],
+                       cwd=self.root, check=True, capture_output=True)
+
+    def trust(self, public, signing_key, principal="owner@fixture"):
+        path = self.project / "owner/allowed_signers"
+        path.parent.mkdir(exist_ok=True)
+        with path.open("a") as out:
+            out.write(f'{principal} namespaces="git" {" ".join(public)}\n')
+        self.commit_signed(signing_key, str(path), message="owner signers")
+
     def cli(self, *args):
         parser = argparse.ArgumentParser()
         records.register(parser.add_subparsers(required=True))
@@ -127,6 +148,45 @@ class RecordsTest(unittest.TestCase):
         text = (self.project / "inventory/features.json").read_text(encoding="utf-8")
         self.assertNotIn("‮", json.loads(text).__repr__())
         self.assertNotIn("\\u202e", text)
+
+    def test_exploit_rt_s9_owner_decisions_need_the_owners_signature(self):
+        """RT-S9 / P-7: an owner decision counts only in a commit signed by a key in owner/allowed_signers, and that
+        list changes only in commits signed by a key it already trusts."""
+        import record_gate
+        ref = "decisions/exclusion.json"
+        path = self.project / ref
+        path.parent.mkdir(exist_ok=True)
+        path.write_text(json.dumps(dict(schema_version=1, kind="exclude", owner="Owner", decision="approved",
+                                        rationale="Out of scope", residual_risk="None")))
+        decide = lambda: record_gate.decision(self.root, ref, "exclude")
+        self.git("add", "-f", str(path))
+        self.git("commit", "-qm", "forged decision")
+        with self.assertRaisesRegex(ValueError, "allowed_signers"):
+            decide()  # nobody set up owner keys: fail closed
+        owner_key, owner_public = self.keypair("owner")
+        agent_key, agent_public = self.keypair("agent")
+        self.trust(owner_public, owner_key)
+        with self.assertRaisesRegex(ValueError, "signed"):
+            decide()  # the decision commit itself is unsigned
+        path.write_text(path.read_text() + " ")
+        self.commit_signed(agent_key, str(path))
+        with self.assertRaisesRegex(ValueError, "signed"):
+            decide()  # signed, but by a key the owner never trusted
+        self.trust(agent_public, agent_key, principal="agent@fixture")
+        with self.assertRaisesRegex(ValueError, "already trusted"):
+            decide()  # the agent added itself to the list
+        self.git("reset", "-q", "--hard", "HEAD~1")
+        path.write_text(path.read_text() + " ")
+        self.commit_signed(owner_key, str(path))
+        self.assertEqual(decide()["decision"], "approved")  # the owner's own signature
+        laptop_key, laptop_public = self.keypair("laptop")
+        self.trust(laptop_public, owner_key, principal="owner-laptop@fixture")
+        path.write_text(path.read_text() + " ")
+        self.commit_signed(laptop_key, str(path))
+        self.assertEqual(decide()["decision"], "approved")  # a key the owner added properly
+        path.write_text(path.read_text() + " ")
+        with self.assertRaisesRegex(ValueError, "commit"):
+            decide()  # an uncommitted edit to the decision
 
     def test_refuses_missing_baseline_and_empty_release(self):
         self.assertEqual(self.cli("status")["required"], 0)
@@ -315,11 +375,15 @@ class RecordsTest(unittest.TestCase):
                             observed="Synthetic legacy route restored and tested", reviewer="Operations reviewer"))
         ready["rollback"].update(evidence=ref, sha256=hashlib.sha256((self.project/ref).read_bytes()).hexdigest())
 
+        owner_key, owner_public = self.keypair("owner")
+        self.trust(owner_public, owner_key)
+
         def approve():
             self.save("release/readiness.json", ready)
             self.save("decisions/release.json", dict(schema_version=1, kind="release-readiness", owner="Fixture owner",
                       decision="approved", rationale="Synthetic rehearsal", residual_risk="OS tests outside this case",
                       target_commit=row["target_commit"], readiness_sha256=readiness_digest(ready)))
+            self.commit_signed(owner_key, str(self.project / "decisions/release.json"))
 
         approve()
         with self.assertRaisesRegex(ValueError, "red-team"):

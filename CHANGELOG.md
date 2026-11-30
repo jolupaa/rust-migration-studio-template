@@ -29,11 +29,10 @@ First pre-release of the studio.
 
 ### Security
 
-Studio red-team campaign RT-S1…RT-S10 (details in `docs/VERIFICATION_REPORT.md`): nine findings fixed with exploit
+Studio red-team campaign RT-S1…RT-S10 (details in `docs/VERIFICATION_REPORT.md`): all ten findings fixed with exploit
 regression tests, among them self-declared reviewer identities (RT-S1, RT-S7), a second director on one Run (RT-S4),
-code hidden from discovery (RT-S6), hostile file names (RT-S8) and duplicate JSON keys (RT-S10).
+code hidden from discovery (RT-S6), hostile file names (RT-S8), forgeable owner approvals (RT-S9) and duplicate JSON
+keys (RT-S10).
 
-### Known limitation
-
-RT-S9: owner approvals are files that an agent running as the owner could write; signed owner decisions are proposed
-and not yet implemented.
+- Owner decisions must be committed in a commit signed with the owner's SSH key (`owner/allowed_signers`, changed
+  only by already trusted keys); gates needing an owner decision fail closed without it (RT-S9).

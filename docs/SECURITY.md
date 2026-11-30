@@ -15,13 +15,32 @@
 - Reviews must come from a session other than the implementer. Sensitive auth and data changes need a separate
   security review.
 
-## Limit: owner approvals on a shared machine
+## Owner approvals (signed decisions)
 
-Agents run as you, on your machine. An owner decision in `migration-project/decisions/` is a file, and an Orca
-decision gate can be resolved from the CLI, so neither proves that you, rather than an agent, approved. The protocols
-forbid agents to write approvals, but nothing technical prevents it today. The planned mitigation (owner question
-P-7) is to require each decision to arrive in a commit signed with a key only you can use (passphrase or hardware
-key), verified by the release gate.
+Agents run as you, on your machine, so a decision file alone cannot prove that you approved it. Every owner decision
+(`migration-project/decisions/*.json`: deviations, exclusions, release readiness) therefore counts only when it is
+committed, unchanged, in a commit **signed with an SSH key listed in `migration-project/owner/allowed_signers`**.
+The list itself can change only in a commit signed by a key it already trusts, so an agent cannot add its own key.
+Without the list, every gate that needs an owner decision refuses (fail closed).
+
+One-time setup — do it yourself, before agents start working:
+
+```bash
+ssh-keygen -t ed25519-sk -C "you@example.com"        # hardware key (touch to sign); or: ssh-keygen -t ed25519
+mkdir -p migration-project/owner
+echo "you@example.com namespaces=\"git\" $(cut -d' ' -f1,2 ~/.ssh/id_ed25519_sk.pub)" > migration-project/owner/allowed_signers
+git add migration-project/owner/allowed_signers
+git -c gpg.format=ssh -c user.signingkey=~/.ssh/id_ed25519_sk.pub commit -S -m "Owner signing key"
+```
+
+Approving: write the decision file, then commit it with `-S` the same way. To add another key, append it to
+`allowed_signers` and commit with a key that is already listed.
+
+Keep the key out of the agents' reach: use a hardware key (each signature needs a touch) or a passphrase with
+`ssh-add -c` (each use asks for confirmation). A key left unlocked in `ssh-agent` without confirmation can be used
+by any process running as you, including agents. Trust in the first `allowed_signers` commit is "trust on first use":
+create it yourself, and protect the published branch (for example with GitHub branch protection) so history cannot
+be rewritten unnoticed.
 
 ## Red team
 

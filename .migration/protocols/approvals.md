@@ -13,5 +13,6 @@ A worker cannot approve its own work or infer permission from silence, repositor
 - `approval_required: true` in a contract makes `migration.py dispatch` refuse it (`runtime.dispatch_task`); the director issues a scoped successor contract after the owner decides.
 - `migration.py release-gate` (`record_gate.check_release`) refuses a release without a recorded owner decision, rehearsed backup and rollback.
 - Covered by `test_runtime.py` and `test_records.py`.
-- Limit: decisions are files and cannot yet be cryptographically tied to the owner; an agent writing one breaks the
-  protocol but is not technically prevented (see docs/SECURITY.md). Signed-decision verification is proposed.
+- `record_gate.owner_signed`: an owner decision counts only in a commit signed by a key in
+  `migration-project/owner/allowed_signers`, whose own changes must be signed by an already trusted key
+  (`test_records.py`, RT-S9). Agents never commit to `migration-project/owner/` or `decisions/`.
