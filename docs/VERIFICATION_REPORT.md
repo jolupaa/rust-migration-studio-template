@@ -20,6 +20,7 @@ that commit; rerun the test suite at the latest commit for the current state.
 | Loopback pilot | `python3 evals/runner/pilot.py --browser <chromium>` | pass: 5 API contract cases, 5 Chromium journeys, wasm32 shared-core check, 11 PostgreSQL parity cases on podman 6.2.1 with `postgres` 17.12 pinned by digest (`evals/results/pilot-2026-11-28-postgres.json`); rerun 2026-11-30 after F-8 (no proxy, no redirects, type-exact comparison): 5 API, 5 browser and 14 database cases, all four measured platforms passed (`evals/results/pilot-2026-11-30.json`) |
 | PostgreSQL cases detect divergence | Replacement mutated to `ORDER BY name COLLATE "C"` (byte order), pilot rerun, mutation reverted | pilot fails at `page-1` (`Málaga map` sorted before `apple crate`) |
 | Tool report | `migration.py doctor --scope studio --scope backend --scope web-csr` | ran; reports `trunk` and `wasm32-unknown-unknown` missing on this host |
+| GitHub Actions CI | `.github/workflows/ci.yml` on every push to `main` and every pull request | pass at `dc68d19` (`main`, 2026-11-30): test suite, `validate`, `eval --offline` and `doctor --scope backend` on `ubuntu-latest` and `macos-latest` with Python 3.10 and 3.13; loopback pilot on `ubuntu-latest` with PostgreSQL in Docker and the wasm32 shared core required |
 
 Adverse and recovery cases covered by the suite include: interrupted install and resume, local edits and damaged
 markers, symlinks and wrong roots, lost Orca run receipts, unknown mutations not repeated, overlapping write scopes,
@@ -58,13 +59,14 @@ size cap, checksums); evidence capture (output hashed, never stored); live-evalu
 | Android (Gradle, emulator, Kotlin bindings) | Android SDK/NDK paths not configured on this host. |
 | WASM CSR app build | The shared core compiles for wasm32 (measured); no Leptos CSR app exists in the fixture and Trunk is not installed. |
 | Live model evaluations (`eval --live`) | Opt-in and budgeted; no budget approved. No benchmark results are claimed. |
-| GitHub Actions workflow | Written (`.github/workflows/ci.yml`) but not yet run on GitHub. |
-| macOS and Windows hosts | Not available. CI covers macOS once pushed; Windows is untested. |
+| macOS beyond CI, and Windows | No macOS or Windows host is available. On macOS only the CI studio checks run (no pilot, no live Orca); Windows has no CI job and is untested. |
 
 ## Known limitations
 
 - Skills, workflows, roles and protocols follow the specification's structure, enforced by `test_catalog.py`,
-  `test_workflows.py` and `test_roles_protocols.py`; their guidance has not yet been exercised by a live director run.
+  `test_workflows.py` and `test_roles_protocols.py`. A live director has exercised them only as far as the smoke
+  test went (Run binding, task graph, one QA dispatch); review, acceptance, integration and release guidance has not
+  run live.
 - The pilot's browser step needs a Chromium matching playwright-core 1.65.1 or an explicit `--browser` path.
 - PostgreSQL parity covers one CRUD slice (list, create, batch). It does not cover schema migrations, concurrent
   transactions or isolation levels; with no podman or docker the pilot reports `postgresql: unmeasured`.
